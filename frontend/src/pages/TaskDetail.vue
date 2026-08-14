@@ -35,10 +35,13 @@ interface LegalRiskReport {
 interface RiskPresentation {
   label: string
   code: string
-  icon: string
   tagType: TagType
-  progress: number
   color: string
+}
+
+interface StatusPresentation {
+  label: string
+  type: TagType
 }
 
 const props = defineProps<{ id: string }>()
@@ -46,26 +49,40 @@ const task = ref<AnalysisTask>()
 const loading = ref(false)
 let timer: number | undefined
 
+const reviewStages = ['文档解析', '法律条款检索', '风险识别', '生成审查报告']
+
 const riskPresentations: Record<RiskLevel, RiskPresentation> = {
-  critical: { label: '严重风险', code: 'CRITICAL', icon: '🔴', tagType: 'danger', progress: 100, color: '#f56c6c' },
-  high: { label: '高风险', code: 'HIGH', icon: '🟠', tagType: 'warning', progress: 80, color: '#e6a23c' },
-  medium: { label: '中风险', code: 'MEDIUM', icon: '🟡', tagType: 'warning', progress: 55, color: '#eebe77' },
-  low: { label: '低风险', code: 'LOW', icon: '🟢', tagType: 'success', progress: 25, color: '#67c23a' },
-  unknown: { label: '待评估', code: 'UNKNOWN', icon: '⚪', tagType: 'info', progress: 0, color: '#909399' },
+  critical: { label: '严重风险', code: 'CRITICAL', tagType: 'danger', color: '#dc2626' },
+  high: { label: '高风险', code: 'HIGH', tagType: 'danger', color: '#e05252' },
+  medium: { label: '中风险', code: 'MEDIUM', tagType: 'warning', color: '#d97706' },
+  low: { label: '低风险', code: 'LOW', tagType: 'success', color: '#16a34a' },
+  unknown: { label: '待评估', code: 'UNKNOWN', tagType: 'info', color: '#64748b' },
 }
 
-const statusType = computed<TagType>(() => {
-  const types: Record<TaskStatus, TagType> = {
-    PENDING: 'info',
-    PROCESSING: 'warning',
-    SUCCESS: 'success',
-    FAILED: 'danger',
-  }
-  return task.value ? types[task.value.status] : 'info'
-})
+const statusPresentations: Record<TaskStatus, StatusPresentation> = {
+  PENDING: { label: '等待分析', type: 'info' },
+  PROCESSING: { label: '分析中', type: 'warning' },
+  SUCCESS: { label: '分析完成', type: 'success' },
+  FAILED: { label: '分析失败', type: 'danger' },
+}
 
+const statusPresentation = computed<StatusPresentation>(() => (
+  task.value ? statusPresentations[task.value.status] : { label: '加载中', type: 'info' }
+))
 const report = computed<LegalRiskReport | null>(() => parseReport(task.value?.result))
 const overallRisk = computed(() => riskPresentations[report.value?.riskLevel ?? 'unknown'])
+const progressPercentage = computed(() => {
+  const value = Number.parseInt(task.value?.progress ?? '0', 10)
+  return Number.isNaN(value) ? 0 : Math.min(100, Math.max(0, value))
+})
+const severityDistribution = computed(() => {
+  const issues = report.value?.issues ?? []
+  return {
+    high: issues.filter((issue) => issue.severity === 'critical' || issue.severity === 'high').length,
+    medium: issues.filter((issue) => issue.severity === 'medium').length,
+    low: issues.filter((issue) => issue.severity === 'low').length,
+  }
+})
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -146,6 +163,10 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('zh-CN')
 }
 
+function formatRiskNumber(index: number): string {
+  return String(index + 1).padStart(2, '0')
+}
+
 function stopPolling() {
   if (timer !== undefined) window.clearTimeout(timer)
   timer = undefined
@@ -174,126 +195,236 @@ onBeforeUnmount(stopPolling)
 
 <template>
   <AppShell>
-    <div class="page-heading report-heading">
-      <div>
-        <el-button link type="primary" @click="$router.push('/dashboard')">← 返回控制台</el-button>
-        <h1>合同风险报告</h1>
-        <span class="task-number">任务编号：#{{ id }}</span>
+    <div class="report-page" v-loading="loading && !task">
+      <div class="report-heading">
+        <div>
+          <el-button class="back-link" link @click="$router.push('/dashboard')">← 返回合同列表</el-button>
+          <h1>合同风险报告</h1>
+          <span class="task-number">任务编号 #{{ id }}</span>
+        </div>
+        <el-tag v-if="task" :type="statusPresentation.type" effect="light" size="large">
+          {{ statusPresentation.label }}
+        </el-tag>
       </div>
-      <el-tag v-if="task" :type="statusType" size="large">{{ task.status }}</el-tag>
-    </div>
 
-    <el-card v-loading="loading && !task">
       <template v-if="task?.status === 'PENDING' || task?.status === 'PROCESSING'">
-        <el-alert title="合同正在分析中" description="系统正在解析合同、检索证据并生成风险报告，页面将每 2 秒自动刷新。" type="info" :closable="false" show-icon />
-        <el-progress class="task-progress" :percentage="Number.parseInt(task.progress, 10) || 0" :stroke-width="12" />
+        <el-card shadow="never" class="content-card processing-card">
+          <div class="processing-heading">
+            <span class="processing-mark" aria-hidden="true">AI</span>
+            <div>
+              <h2>AI 正在审查合同</h2>
+              <p>系统正在处理您的合同，页面将每 2 秒自动刷新。</p>
+            </div>
+          </div>
+          <el-progress :percentage="progressPercentage" :stroke-width="10" />
+          <div class="review-stage-list" aria-label="合同审查流程说明">
+            <div v-for="(stage, index) in reviewStages" :key="stage" class="review-stage">
+              <span>{{ index + 1 }}</span>
+              <strong>{{ stage }}</strong>
+            </div>
+          </div>
+          <p class="stage-note">以上为标准分析流程说明，实际执行阶段以系统任务进度为准。</p>
+        </el-card>
       </template>
 
       <template v-else-if="task?.status === 'FAILED'">
-        <el-alert title="合同分析失败" :description="task.result || '暂未提供失败原因'" type="error" :closable="false" show-icon />
+        <el-card shadow="never" class="content-card failed-card">
+          <div class="failed-mark" aria-hidden="true">!</div>
+          <h2>分析失败</h2>
+          <p>系统未能完成本次合同审查。</p>
+          <div class="error-detail">
+            <strong>错误详情</strong>
+            <p>{{ task.result || '暂未提供失败原因' }}</p>
+          </div>
+          <div class="failed-actions">
+            <el-button @click="$router.push('/dashboard')">返回合同列表</el-button>
+            <el-button type="primary" @click="$router.push('/documents/upload')">重新上传合同</el-button>
+          </div>
+        </el-card>
       </template>
 
       <template v-else-if="task?.status === 'SUCCESS' && report">
-        <el-card shadow="never" class="overview-card">
-          <el-row :gutter="24" align="middle">
-            <el-col :xs="24" :sm="14">
-              <div class="section-label">合同风险等级</div>
-              <div class="risk-title">
-                <span>{{ overallRisk.icon }}</span>
+        <el-card shadow="never" class="content-card overview-card" :style="{ '--risk-color': overallRisk.color }">
+          <div class="overview-layout">
+            <div class="overall-risk">
+              <p class="section-kicker">总体风险</p>
+              <div class="overall-risk-title">
+                <span class="risk-dot" aria-hidden="true"></span>
                 <strong>{{ overallRisk.label }}</strong>
                 <el-tag :type="overallRisk.tagType" size="large">{{ overallRisk.code }}</el-tag>
               </div>
-              <el-progress :percentage="overallRisk.progress" :show-text="false" :color="overallRisk.color" :stroke-width="10" />
-            </el-col>
-            <el-col :xs="24" :sm="10" class="issue-total">
-              <div class="section-label">发现风险</div>
-              <strong>{{ report.issues.length }}</strong><span> 项</span>
-            </el-col>
-          </el-row>
+              <p>发现 <strong>{{ report.issues.length }}</strong> 项风险</p>
+            </div>
+            <div class="risk-distribution" aria-label="风险严重程度分布">
+              <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
+              <div><span class="distribution-dot medium"></span><span>中风险</span><strong>{{ severityDistribution.medium }}</strong></div>
+              <div><span class="distribution-dot low"></span><span>低风险</span><strong>{{ severityDistribution.low }}</strong></div>
+            </div>
+          </div>
         </el-card>
 
-        <el-card shadow="never" class="report-section">
-          <template #header><strong>合同摘要</strong></template>
+        <el-card shadow="never" class="content-card report-section">
+          <template #header><div class="section-title"><span></span><h2>合同摘要</h2></div></template>
           <p class="summary-text">{{ report.summary }}</p>
-          <template v-if="report.recommendations.length">
-            <el-divider content-position="left">总体建议</el-divider>
-            <ul class="recommendation-list">
-              <li v-for="recommendation in report.recommendations" :key="recommendation">{{ recommendation }}</li>
-            </ul>
-          </template>
+        </el-card>
+
+        <el-card v-if="report.recommendations.length" shadow="never" class="content-card report-section">
+          <template #header><div class="section-title"><span></span><h2>总体建议</h2></div></template>
+          <ul class="recommendation-list">
+            <li v-for="(recommendation, index) in report.recommendations" :key="`${index}-${recommendation}`">
+              <span>{{ index + 1 }}</span>
+              <p>{{ recommendation }}</p>
+            </li>
+          </ul>
         </el-card>
 
         <section class="report-section">
           <div class="section-heading">
-            <h2>风险事项</h2>
-            <el-tag type="info">共 {{ report.issues.length }} 项</el-tag>
+            <div class="section-title"><span></span><h2>风险事项</h2></div>
+            <el-tag type="info" effect="plain">共 {{ report.issues.length }} 项</el-tag>
           </div>
           <el-empty v-if="!report.issues.length" description="未发现明确风险事项" />
           <div v-else class="issue-list">
-            <el-card v-for="(issue, index) in report.issues" :key="`${index}-${issue.clause}`" shadow="hover">
+            <el-card
+              v-for="(issue, index) in report.issues"
+              :key="`${index}-${issue.clause}`"
+              shadow="never"
+              class="issue-card"
+            >
               <template #header>
                 <div class="issue-header">
-                  <strong>风险 {{ index + 1 }}</strong>
-                  <el-tag :type="riskPresentations[issue.severity].tagType">{{ riskPresentations[issue.severity].label }} · {{ riskPresentations[issue.severity].code }}</el-tag>
+                  <div class="issue-heading-copy">
+                    <span class="issue-number">风险 {{ formatRiskNumber(index) }}</span>
+                    <h3>{{ issue.clause }}</h3>
+                  </div>
+                  <el-tag :type="riskPresentations[issue.severity].tagType">
+                    {{ riskPresentations[issue.severity].label }}
+                  </el-tag>
                 </div>
               </template>
-              <el-descriptions :column="1" border>
-                <el-descriptions-item label="涉及条款">{{ issue.clause }}</el-descriptions-item>
-                <el-descriptions-item label="风险说明">{{ issue.risk }}</el-descriptions-item>
-                <el-descriptions-item label="严重程度">
-                  <el-tag :type="riskPresentations[issue.severity].tagType">
-                    {{ riskPresentations[issue.severity].code }}
-                  </el-tag>
-                </el-descriptions-item>
-                <el-descriptions-item label="证据">{{ issue.evidence }}</el-descriptions-item>
-                <el-descriptions-item label="修改建议">{{ issue.suggestion }}</el-descriptions-item>
-              </el-descriptions>
+              <div class="issue-content">
+                <section class="report-text-block">
+                  <h4>风险说明</h4>
+                  <p>{{ issue.risk }}</p>
+                </section>
+                <section class="report-text-block evidence-block">
+                  <h4>证据原文</h4>
+                  <blockquote>{{ issue.evidence }}</blockquote>
+                </section>
+                <section class="report-text-block suggestion-block">
+                  <h4>修改建议</h4>
+                  <p>{{ issue.suggestion }}</p>
+                </section>
+              </div>
             </el-card>
           </div>
         </section>
 
-        <el-card shadow="never" class="report-section">
-          <template #header><strong>分析依据</strong></template>
+        <el-card shadow="never" class="content-card report-section sources-section">
+          <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
           <el-empty v-if="!report.sources.length" description="报告未返回来源信息" :image-size="72" />
-          <el-row v-else :gutter="16">
-            <el-col v-for="source in report.sources" :key="source.documentId" :xs="24" :md="12">
-              <el-card shadow="never" class="source-card">
-                <strong>📄 {{ source.filename }}</strong>
-                <el-divider />
-                <p>文本片段：{{ source.chunkCount }}</p>
-                <p>上传时间：{{ formatDate(source.uploadedAt) }}</p>
-              </el-card>
-            </el-col>
-          </el-row>
+          <div v-else class="source-grid">
+            <div v-for="source in report.sources" :key="source.documentId" class="source-item">
+              <span class="file-mark large" aria-hidden="true">DOC</span>
+              <div>
+                <strong :title="source.filename">{{ source.filename }}</strong>
+                <p>文本片段 {{ source.chunkCount }} · 上传时间 {{ formatDate(source.uploadedAt) }}</p>
+              </div>
+            </div>
+          </div>
         </el-card>
       </template>
 
-      <el-alert v-else-if="task?.status === 'SUCCESS'" title="报告格式无法识别" description="分析已完成，但报告内容暂时无法解析，请联系系统管理员。" type="warning" :closable="false" show-icon />
-    </el-card>
+      <el-alert
+        v-else-if="task?.status === 'SUCCESS'"
+        title="报告格式无法识别"
+        description="分析已完成，但报告内容暂时无法解析，请联系系统管理员。"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+    </div>
   </AppShell>
 </template>
 
 <style scoped>
-.report-heading h1 { margin: 10px 0 4px; }
-.task-number, .section-label { color: var(--el-text-color-secondary); }
-.overview-card { border-top: 4px solid v-bind('overallRisk.color'); }
-.risk-title { display: flex; align-items: center; gap: 12px; margin: 12px 0 18px; font-size: 24px; }
-.issue-total { text-align: center; }
-.issue-total strong { font-size: 40px; margin-right: 6px; }
+.report-page { min-height: 320px; }
+.report-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.report-heading h1 { margin: 8px 0 4px; }
+.back-link { padding: 0; color: var(--text-secondary); }
+.back-link:hover { color: var(--el-color-primary); }
+.task-number { color: var(--text-tertiary); font-size: 13px; }
+.overview-card { border-top: 3px solid var(--risk-color); }
+.overview-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); align-items: center; gap: 40px; }
+.section-kicker { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
+.overall-risk-title { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.overall-risk-title > strong { font-size: 26px; }
+.overall-risk > p:last-child { margin: 0; color: var(--text-secondary); }
+.overall-risk > p:last-child strong { color: var(--text-primary); font-size: 18px; }
+.risk-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--risk-color); box-shadow: 0 0 0 5px color-mix(in srgb, var(--risk-color) 12%, transparent); }
+.risk-distribution { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.risk-distribution > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; padding: 16px; }
+.risk-distribution > div + div { border-left: 1px solid var(--border-color); }
+.risk-distribution strong { grid-column: 2; font-size: 22px; }
+.risk-distribution span:not(.distribution-dot) { color: var(--text-secondary); font-size: 12px; }
+.distribution-dot { width: 7px; height: 7px; border-radius: 50%; }
+.distribution-dot.high { background: #dc2626; }
+.distribution-dot.medium { background: #d97706; }
+.distribution-dot.low { background: #16a34a; }
 .report-section { margin-top: 24px; }
-.summary-text { margin: 0; line-height: 1.9; white-space: pre-line; }
-.recommendation-list { margin-bottom: 0; line-height: 1.8; }
-.section-heading, .issue-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.section-heading h2 { margin: 0; }
-.issue-list { display: grid; gap: 16px; margin-top: 16px; }
-.source-card { margin-bottom: 16px; }
-.source-card p { margin: 8px 0 0; color: var(--el-text-color-regular); }
-.task-progress { margin-top: 24px; }
+.section-title, .section-heading, .issue-header { display: flex; align-items: center; }
+.section-title { gap: 10px; }
+.section-title > span { width: 3px; height: 20px; border-radius: 3px; background: var(--el-color-primary); }
+.section-title h2, .section-heading h2 { margin: 0; font-size: 18px; }
+.section-heading { justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.summary-text { max-width: 900px; margin: 0; color: var(--text-regular); font-size: 15px; line-height: 2; white-space: pre-line; overflow-wrap: anywhere; }
+.recommendation-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.recommendation-list li { display: grid; grid-template-columns: 26px 1fr; align-items: start; gap: 12px; }
+.recommendation-list li > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--el-color-primary); background: var(--el-color-primary-light-9); font-size: 12px; font-weight: 700; }
+.recommendation-list p { margin: 2px 0 0; line-height: 1.75; overflow-wrap: anywhere; }
+.issue-list { display: grid; gap: 16px; }
+.issue-card { border-left: 3px solid #dce5f3; }
+.issue-header { justify-content: space-between; gap: 20px; }
+.issue-heading-copy { min-width: 0; }
+.issue-number { display: block; margin-bottom: 6px; color: var(--el-color-primary); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.issue-heading-copy h3 { margin: 0; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.issue-content { display: grid; gap: 22px; }
+.report-text-block h4 { margin: 0 0 8px; color: var(--text-secondary); font-size: 13px; }
+.report-text-block p { margin: 0; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.evidence-block blockquote { margin: 0; padding: 14px 16px; border-left: 3px solid #a8b3c3; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: #475569; background: #f6f8fb; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.suggestion-block { padding: 16px; border: 1px solid #d9e8fb; border-radius: var(--radius-sm); background: #f3f8ff; }
+.suggestion-block h4 { color: #2563a8; }
+.source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.source-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.source-item > div { min-width: 0; }
+.source-item strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source-item p { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+.processing-card, .failed-card { max-width: 780px; margin: 40px auto 0; }
+.processing-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 28px; }
+.processing-heading h2, .failed-card h2 { margin: 0 0 6px; }
+.processing-heading p, .failed-card > p { margin: 0; color: var(--text-secondary); }
+.processing-mark { display: grid; flex: 0 0 auto; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: #fff; background: var(--el-color-primary); font-size: 14px; font-weight: 800; }
+.review-stage-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 30px; }
+.review-stage { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.review-stage > span { display: grid; flex: 0 0 auto; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text-secondary); font-size: 11px; }
+.stage-note { margin: 18px 0 0; color: var(--text-tertiary); font-size: 12px; }
+.failed-card { text-align: center; }
+.failed-mark { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 18px; border-radius: 50%; color: #dc2626; background: #fef2f2; font-size: 24px; font-weight: 700; }
+.error-detail { margin-top: 28px; padding: 16px; border: 1px solid #fecaca; border-radius: var(--radius-sm); text-align: left; background: #fff8f8; }
+.error-detail strong { color: #991b1b; font-size: 13px; }
+.error-detail p { margin: 8px 0 0; color: #7f1d1d; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
+.failed-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 
 @media (max-width: 767px) {
-  .report-heading, .issue-header { align-items: flex-start; }
-  .risk-title { flex-wrap: wrap; font-size: 20px; }
-  .issue-total { margin-top: 24px; text-align: left; }
-  :deep(.el-descriptions__label) { width: 92px; }
+  .report-heading { align-items: flex-start; }
+  .overview-layout { grid-template-columns: 1fr; gap: 24px; }
+  .risk-distribution { grid-template-columns: 1fr; }
+  .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }
+  .risk-distribution > div + div { border-top: 1px solid var(--border-color); border-left: 0; }
+  .risk-distribution strong { grid-column: 3; }
+  .issue-header { align-items: flex-start; }
+  .source-grid, .review-stage-list { grid-template-columns: 1fr; }
+  .failed-actions { flex-direction: column-reverse; }
+  .failed-actions .el-button { margin-left: 0; }
 }
 </style>

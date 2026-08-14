@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import axios from 'axios'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -16,6 +17,11 @@ const rules: FormRules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
+function getErrorMessage(error: unknown): string {
+  if (!axios.isAxiosError<{ message?: string }>(error)) return '登录失败'
+  return error.response?.data?.message || '登录失败'
+}
+
 async function submit() {
   if (!(await formRef.value?.validate())) return
   loading.value = true
@@ -23,8 +29,8 @@ async function submit() {
     await auth.login(form.username, form.password)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
     await router.push(redirect)
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '登录失败')
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error))
   } finally {
     loading.value = false
   }
@@ -32,18 +38,37 @@ async function submit() {
 </script>
 
 <template>
-  <main class="center-page">
-    <el-card class="login-card">
-      <h1>Legal AI Agent</h1>
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" autocomplete="username" />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password autocomplete="current-password" />
-        </el-form-item>
-        <el-button native-type="submit" type="primary" :loading="loading" class="full-width">登录</el-button>
-      </el-form>
-    </el-card>
+  <main class="login-page">
+    <section class="login-shell" aria-label="Legal AI Agent 登录">
+      <div class="login-intro">
+        <div class="login-brand">
+          <span class="brand-mark brand-mark-light">L</span>
+          <span>Legal AI Agent</span>
+        </div>
+        <div class="login-intro-copy">
+          <p class="eyebrow light">CONTRACT INTELLIGENCE</p>
+          <h1>AI 驱动的合同风险审查平台</h1>
+          <p>以清晰、可读的方式呈现合同风险，辅助企业和法律专业人士快速完成初步审查。</p>
+        </div>
+        <div class="capability-line">合同审查 · 风险识别 · 法律分析</div>
+      </div>
+
+      <div class="login-panel">
+        <div class="login-panel-heading">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2>登录</h2>
+          <p>进入您的合同审查工作台</p>
+        </div>
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
+          <el-form-item label="用户名" prop="username">
+            <el-input v-model="form.username" size="large" placeholder="请输入用户名" autocomplete="username" />
+          </el-form-item>
+          <el-form-item label="密码" prop="password">
+            <el-input v-model="form.password" size="large" type="password" placeholder="请输入密码" show-password autocomplete="current-password" />
+          </el-form-item>
+          <el-button native-type="submit" type="primary" size="large" :loading="loading" class="full-width">登录</el-button>
+        </el-form>
+      </div>
+    </section>
   </main>
 </template>
