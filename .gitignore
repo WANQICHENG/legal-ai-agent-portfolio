@@ -1,0 +1,33 @@
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Backend
+backend/target/
+
+# Python
+ai-service/venv/
+ai-service/.venv/
+ai-service/__pycache__/
+ai-service/**/__pycache__/
+ai-service/.pytest_cache/
+ai-service/*.egg-info/
+ai-service/data/
+
+# Chroma runtime data
+ai-service/chroma.sqlite3
+ai-service/*/data_level0.bin
+ai-service/*/header.bin
+ai-service/*/length.bin
+ai-service/*/link_lists.bin
+
+# Local configuration
+.env
+*.local
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+

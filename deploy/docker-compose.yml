@@ -1,0 +1,4 @@
+name: legal-ai-agent
+
+# Services will be added as each project component is containerized.
+services: {}
