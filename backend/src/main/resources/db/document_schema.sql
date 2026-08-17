@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS documents (
     user_id BIGINT NOT NULL,
     filename VARCHAR(255) NOT NULL,
     document_id VARCHAR(64) NOT NULL,
+    storage_key VARCHAR(512) NULL,
     status VARCHAR(32) NOT NULL,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),

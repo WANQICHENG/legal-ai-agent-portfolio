@@ -18,6 +18,8 @@ public class DocumentEntity {
     private String filename;
     @TableField("document_id")
     private String documentId;
+    @TableField("storage_key")
+    private String storageKey;
     private String status;
     @TableField("created_at")
     private LocalDateTime createdAt;

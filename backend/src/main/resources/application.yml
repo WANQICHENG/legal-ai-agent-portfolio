@@ -27,6 +27,10 @@ ai:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     token: ${AI_SERVICE_TOKEN:development-only-change-me}
 
+document:
+  storage:
+    root: ${DOCUMENT_STORAGE_ROOT:./data/documents}
+
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

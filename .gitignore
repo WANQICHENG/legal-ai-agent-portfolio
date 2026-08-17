@@ -4,6 +4,7 @@ frontend/dist/
 
 # Backend
 backend/target/
+backend/data/documents/
 
 # Python
 ai-service/venv/
@@ -30,4 +31,3 @@ ai-service/*/link_lists.bin
 .vscode/
 .DS_Store
 Thumbs.db
-

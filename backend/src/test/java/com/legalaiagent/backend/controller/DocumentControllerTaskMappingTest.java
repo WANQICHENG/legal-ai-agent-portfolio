@@ -6,6 +6,7 @@ import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.service.AnalysisTaskService;
 import com.legalaiagent.backend.service.CurrentUserService;
 import com.legalaiagent.backend.service.DocumentService;
+import com.legalaiagent.backend.storage.DocumentStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -30,6 +31,9 @@ class DocumentControllerTaskMappingTest {
 
     @Mock
     private AnalysisTaskService analysisTaskService;
+
+    @Mock
+    private DocumentStorage documentStorage;
 
     @Mock
     private Authentication authentication;

@@ -33,6 +33,14 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
+    public DocumentEntity findOwned(Long id, Long userId) {
+        return documentMapper.selectOne(new LambdaQueryWrapper<DocumentEntity>()
+                .eq(DocumentEntity::getId, id)
+                .eq(DocumentEntity::getUserId, userId)
+                .last("LIMIT 1"));
+    }
+
+    @Override
     public boolean delete(Long id, Long userId) {
         return documentMapper.delete(new LambdaQueryWrapper<DocumentEntity>()
                 .eq(DocumentEntity::getId, id)
@@ -45,5 +53,16 @@ public class DocumentServiceImpl implements DocumentService {
                 .eq(DocumentEntity::getId, id)
                 .eq(DocumentEntity::getUserId, userId)
                 .set(DocumentEntity::getStatus, status));
+    }
+
+    @Override
+    public void updateStorageKey(Long id, Long userId, String storageKey) {
+        int updated = documentMapper.update(null, new LambdaUpdateWrapper<DocumentEntity>()
+                .eq(DocumentEntity::getId, id)
+                .eq(DocumentEntity::getUserId, userId)
+                .set(DocumentEntity::getStorageKey, storageKey));
+        if (updated != 1) {
+            throw new IllegalStateException("Unable to associate original document storage");
+        }
     }
 }

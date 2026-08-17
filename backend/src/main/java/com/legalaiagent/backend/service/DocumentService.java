@@ -9,7 +9,11 @@ public interface DocumentService {
 
     List<DocumentEntity> list(Long userId);
 
+    DocumentEntity findOwned(Long id, Long userId);
+
     boolean delete(Long id, Long userId);
 
     void updateStatus(Long id, Long userId, String status);
+
+    void updateStorageKey(Long id, Long userId, String storageKey);
 }
