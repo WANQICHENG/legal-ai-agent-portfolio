@@ -55,6 +55,7 @@ const documentContextError = ref('')
 const selectedPage = ref<number | null>(null)
 const selectedEvidencePage = ref<number | null>(null)
 const selectedEvidenceKey = ref<string | null>(null)
+const selectedEvidenceQuote = ref<string | null>(null)
 const previewTotalPages = ref(0)
 const citationNotice = ref('')
 let timer: number | undefined
@@ -217,7 +218,7 @@ function normalizeDocumentId(value: number | string): string {
 }
 
 function evidenceKey(evidence: ContractEvidence): string {
-  return `${normalizeDocumentId(evidence.document_id)}:${evidence.page ?? 'none'}:${evidence.chunk_index}`
+  return `${normalizeDocumentId(evidence.document_id)}:${evidence.page ?? 'none'}:${evidence.chunk_index}:${evidence.quote}`
 }
 
 function isEvidenceForCurrentDocument(evidence: ContractEvidence): boolean {
@@ -246,6 +247,7 @@ function viewEvidence(evidence: ContractEvidence) {
   selectedEvidenceKey.value = evidenceKey(evidence)
   selectedEvidencePage.value = evidence.page
   selectedPage.value = evidence.page
+  selectedEvidenceQuote.value = evidence.quote
   citationNotice.value = ''
 }
 
@@ -254,6 +256,7 @@ function handlePreviewPageChange(page: number) {
   if (selectedEvidencePage.value !== null && selectedEvidencePage.value !== page) {
     selectedEvidenceKey.value = null
     selectedEvidencePage.value = null
+    selectedEvidenceQuote.value = null
   }
 }
 
@@ -272,6 +275,7 @@ function handleInvalidTargetPage(message: string) {
   selectedEvidenceKey.value = null
   selectedEvidencePage.value = null
   selectedPage.value = null
+  selectedEvidenceQuote.value = null
   citationNotice.value = message
 }
 
@@ -390,6 +394,9 @@ onBeforeUnmount(stopPolling)
               :document-id="currentDocument.id"
               :filename="currentDocument.filename"
               :target-page="selectedPage"
+              :highlight-key="selectedEvidenceKey"
+              :highlight-quote="selectedEvidenceQuote"
+              :highlight-page="selectedEvidencePage"
               @page-change="handlePreviewPageChange"
               @page-count-change="handlePageCountChange"
               @target-page-invalid="handleInvalidTargetPage"

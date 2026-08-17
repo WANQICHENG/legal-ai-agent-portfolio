@@ -2,25 +2,55 @@
 import axios from 'axios'
 import {
   GlobalWorkerOptions,
+  Util,
   getDocument,
   type PDFDocumentLoadingTask,
   type PDFDocumentProxy,
+  type PDFPageProxy,
+  type PageViewport,
   type RenderTask,
 } from 'pdfjs-dist'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { getDocumentContent } from '@/api/documents'
+import {
+  buildPageTextIndex,
+  findExactMatches,
+  type PageTextIndex,
+  type PdfTextItem,
+} from '@/utils/pdfTextHighlight'
 
 interface PreviewError {
   title: string
   description: string
 }
 
+interface HighlightRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+interface RenderContext {
+  pageNumber: number
+  page: PDFPageProxy
+  viewport: PageViewport
+  displayWidth: number
+  displayHeight: number
+  renderRequestId: number
+}
+
+type HighlightStatus = 'idle' | 'matching' | 'matched' | 'not-found' | 'multiple'
+
 const props = defineProps<{
   documentId: number
   filename: string
   targetPage: number | null
+  highlightKey: string | null
+  highlightQuote: string | null
+  highlightPage: number | null
 }>()
 
 const emit = defineEmits<{
@@ -42,20 +72,41 @@ const loadError = ref<PreviewError>()
 const renderError = ref('')
 const currentPage = ref(0)
 const totalPages = ref(0)
+const pageDisplayWidth = ref(0)
+const pageDisplayHeight = ref(0)
+const highlightRects = ref<HighlightRect[]>([])
+const highlightStatus = ref<HighlightStatus>('idle')
+const highlightMatchCount = ref(0)
 
+const pageTextIndexCache = new Map<number, Promise<PageTextIndex>>()
 let pdfDocument: PDFDocumentProxy | undefined
 let pdfLoadingTask: PDFDocumentLoadingTask | undefined
 let activeRenderTask: RenderTask | undefined
+let currentRenderContext: RenderContext | undefined
 let requestController: AbortController | undefined
 let resizeObserver: ResizeObserver | undefined
 let renderQueue: Promise<void> = Promise.resolve()
 let renderRequestId = 0
+let highlightRequestId = 0
 let loadRequestId = 0
 let lastHostWidth = 0
 let disposed = false
 
 function isRenderCancellation(error: unknown): boolean {
   return error instanceof Error && error.name === 'RenderingCancelledException'
+}
+
+function isPdfTextItem(value: unknown): value is PdfTextItem {
+  if (typeof value !== 'object' || value === null || !('str' in value)) return false
+  const item = value as Record<string, unknown>
+  return typeof item.str === 'string'
+    && Array.isArray(item.transform)
+    && item.transform.length >= 6
+    && item.transform.slice(0, 6).every((part) => typeof part === 'number' && Number.isFinite(part))
+    && typeof item.width === 'number'
+    && Number.isFinite(item.width)
+    && typeof item.height === 'number'
+    && Number.isFinite(item.height)
 }
 
 function describeRequestError(error: unknown): PreviewError {
@@ -85,8 +136,22 @@ function describeRequestError(error: unknown): PreviewError {
   }
 }
 
+function resetHighlightState(status: HighlightStatus = 'idle') {
+  highlightRects.value = []
+  highlightStatus.value = status
+  highlightMatchCount.value = 0
+}
+
+function cancelHighlight() {
+  highlightRequestId += 1
+  resetHighlightState()
+}
+
 async function releasePdfResources(): Promise<void> {
   renderRequestId += 1
+  cancelHighlight()
+  currentRenderContext = undefined
+  pageTextIndexCache.clear()
   activeRenderTask?.cancel()
   activeRenderTask = undefined
   await renderQueue.catch(() => undefined)
@@ -101,6 +166,119 @@ async function releasePdfResources(): Promise<void> {
   pdfDocument = undefined
   if (document) {
     await document.destroy().catch(() => undefined)
+  }
+}
+
+function getPageTextIndex(pageNumber: number, page: PDFPageProxy): Promise<PageTextIndex> {
+  const cached = pageTextIndexCache.get(pageNumber)
+  if (cached) return cached
+
+  const indexPromise = page.getTextContent()
+    .then((textContent) => {
+      const textItems: PdfTextItem[] = []
+      textContent.items.forEach((item) => {
+        if (isPdfTextItem(item)) textItems.push(item)
+      })
+      return buildPageTextIndex(textItems)
+    })
+    .catch((error: unknown) => {
+      if (pageTextIndexCache.get(pageNumber) === indexPromise) {
+        pageTextIndexCache.delete(pageNumber)
+      }
+      throw error
+    })
+  pageTextIndexCache.set(pageNumber, indexPromise)
+  return indexPromise
+}
+
+function textItemToHighlightRect(
+  item: PdfTextItem,
+  viewport: PageViewport,
+  displayWidth: number,
+  displayHeight: number,
+): HighlightRect | null {
+  const transformed = Util.transform(viewport.transform, item.transform).slice(0, 6).map(Number)
+  if (transformed.length < 6 || transformed.some((value) => !Number.isFinite(value))) return null
+
+  const [a, b, c, d, x, y] = transformed
+  const horizontalLength = Math.hypot(a, b)
+  const verticalLength = Math.hypot(c, d)
+  const itemHeight = Math.max(verticalLength, item.height * viewport.scale, 1)
+  const itemWidth = Math.max(item.width * viewport.scale, 1)
+  const horizontalX = horizontalLength > 0 ? a / horizontalLength : 1
+  const horizontalY = horizontalLength > 0 ? b / horizontalLength : 0
+  const verticalX = verticalLength > 0 ? (c / verticalLength) * itemHeight : 0
+  const verticalY = verticalLength > 0 ? (d / verticalLength) * itemHeight : -itemHeight
+
+  const points = [
+    [x, y],
+    [x + verticalX, y + verticalY],
+    [x + horizontalX * itemWidth, y + horizontalY * itemWidth],
+    [x + horizontalX * itemWidth + verticalX, y + horizontalY * itemWidth + verticalY],
+  ]
+  const scaleX = displayWidth / viewport.width
+  const scaleY = displayHeight / viewport.height
+  const rawLeft = Math.min(...points.map(([pointX]) => pointX)) * scaleX
+  const rawRight = Math.max(...points.map(([pointX]) => pointX)) * scaleX
+  const rawTop = Math.min(...points.map(([, pointY]) => pointY)) * scaleY
+  const rawBottom = Math.max(...points.map(([, pointY]) => pointY)) * scaleY
+  const left = Math.max(0, Math.min(displayWidth, rawLeft))
+  const right = Math.max(0, Math.min(displayWidth, rawRight))
+  const top = Math.max(0, Math.min(displayHeight, rawTop))
+  const bottom = Math.max(0, Math.min(displayHeight, rawBottom))
+
+  if (right - left < 1 || bottom - top < 1) return null
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+async function updateHighlight(context: RenderContext): Promise<void> {
+  const key = props.highlightKey
+  const quote = props.highlightQuote
+  const pageNumber = props.highlightPage
+  const requestId = ++highlightRequestId
+  resetHighlightState()
+
+  if (!key || !quote || pageNumber === null || pageNumber !== context.pageNumber) return
+  highlightStatus.value = 'matching'
+
+  try {
+    const pageIndex = await getPageTextIndex(pageNumber, context.page)
+    if (
+      requestId !== highlightRequestId
+      || context.renderRequestId !== renderRequestId
+      || currentRenderContext !== context
+      || props.highlightKey !== key
+      || props.highlightQuote !== quote
+      || props.highlightPage !== pageNumber
+    ) return
+
+    const matches = findExactMatches(pageIndex, quote)
+    if (!matches.length) {
+      resetHighlightState('not-found')
+      return
+    }
+
+    const matchedItemIndexes = new Set(matches.flatMap((match) => match.itemIndexes))
+    const rectangles = [...matchedItemIndexes]
+      .map((itemIndex) => pageIndex.items[itemIndex]?.originalItem)
+      .filter((item): item is PdfTextItem => item !== undefined)
+      .map((item) => textItemToHighlightRect(
+        item,
+        context.viewport,
+        context.displayWidth,
+        context.displayHeight,
+      ))
+      .filter((rectangle): rectangle is HighlightRect => rectangle !== null)
+
+    if (!rectangles.length) {
+      resetHighlightState('not-found')
+      return
+    }
+    highlightRects.value = rectangles
+    highlightMatchCount.value = matches.length
+    highlightStatus.value = matches.length > 1 ? 'multiple' : 'matched'
+  } catch {
+    if (requestId === highlightRequestId) resetHighlightState('not-found')
   }
 }
 
@@ -119,11 +297,15 @@ async function renderPage(pageNumber: number, requestId: number): Promise<void> 
     const cssScale = Math.min(1.55, Math.max(0.35, availableWidth / baseViewport.width))
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
     const viewport = page.getViewport({ scale: cssScale * pixelRatio })
+    const displayWidth = Math.floor(viewport.width / pixelRatio)
+    const displayHeight = Math.floor(viewport.height / pixelRatio)
 
     targetCanvas.width = Math.floor(viewport.width)
     targetCanvas.height = Math.floor(viewport.height)
-    targetCanvas.style.width = `${Math.floor(viewport.width / pixelRatio)}px`
-    targetCanvas.style.height = `${Math.floor(viewport.height / pixelRatio)}px`
+    targetCanvas.style.width = `${displayWidth}px`
+    targetCanvas.style.height = `${displayHeight}px`
+    pageDisplayWidth.value = displayWidth
+    pageDisplayHeight.value = displayHeight
 
     const task = page.render({ canvas: targetCanvas, viewport })
     activeRenderTask = task
@@ -132,7 +314,17 @@ async function renderPage(pageNumber: number, requestId: number): Promise<void> 
 
     currentPage.value = pageNumber
     renderError.value = ''
+    const context: RenderContext = {
+      pageNumber,
+      page,
+      viewport,
+      displayWidth,
+      displayHeight,
+      renderRequestId: requestId,
+    }
+    currentRenderContext = context
     emit('pageChange', pageNumber)
+    void updateHighlight(context)
   } catch (error: unknown) {
     if (isRenderCancellation(error) || requestId !== renderRequestId || disposed) return
     renderError.value = '当前 PDF 页面渲染失败，请重试。'
@@ -143,6 +335,8 @@ async function renderPage(pageNumber: number, requestId: number): Promise<void> 
 
 function scheduleRender(pageNumber: number): Promise<void> {
   const requestId = ++renderRequestId
+  cancelHighlight()
+  currentRenderContext = undefined
   activeRenderTask?.cancel()
   renderQueue = renderQueue
     .catch(() => undefined)
@@ -172,6 +366,8 @@ async function loadPdf(): Promise<void> {
   renderError.value = ''
   currentPage.value = 0
   totalPages.value = 0
+  pageDisplayWidth.value = 0
+  pageDisplayHeight.value = 0
   emit('pageCountChange', 0)
   await releasePdfResources()
 
@@ -255,6 +451,14 @@ watch(
   },
 )
 
+watch(
+  () => [props.highlightKey, props.highlightQuote, props.highlightPage] as const,
+  () => {
+    cancelHighlight()
+    if (currentRenderContext) void updateHighlight(currentRenderContext)
+  },
+)
+
 onMounted(() => {
   resizeObserver = new ResizeObserver((entries) => {
     const width = entries[0]?.contentRect.width ?? 0
@@ -271,6 +475,8 @@ onBeforeUnmount(() => {
   loadRequestId += 1
   requestController?.abort()
   resizeObserver?.disconnect()
+  pageTextIndexCache.clear()
+  cancelHighlight()
   void releasePdfResources()
 })
 </script>
@@ -304,7 +510,36 @@ onBeforeUnmount(() => {
         <el-button plain @click="retry">重新加载</el-button>
       </div>
 
-      <canvas v-show="!loading && !loadError" ref="canvas" aria-label="合同 PDF 当前页"></canvas>
+      <div
+        v-show="!loading && !loadError"
+        class="pdf-page-container"
+        :style="{ width: `${pageDisplayWidth}px`, height: `${pageDisplayHeight}px` }"
+      >
+        <canvas ref="canvas" aria-label="合同 PDF 当前页"></canvas>
+        <div class="pdf-highlight-layer" aria-hidden="true">
+          <span
+            v-for="(rectangle, index) in highlightRects"
+            :key="`${index}:${rectangle.left}:${rectangle.top}`"
+            class="pdf-highlight"
+            :style="{
+              left: `${rectangle.left}px`,
+              top: `${rectangle.top}px`,
+              width: `${rectangle.width}px`,
+              height: `${rectangle.height}px`,
+            }"
+          ></span>
+        </div>
+      </div>
+
+      <div v-if="highlightStatus === 'matching'" class="highlight-feedback" aria-live="polite">
+        正在精确定位引用原文…
+      </div>
+      <div v-else-if="highlightStatus === 'multiple'" class="highlight-feedback" aria-live="polite">
+        本页匹配到 {{ highlightMatchCount }} 处引用原文
+      </div>
+      <div v-else-if="highlightStatus === 'not-found'" class="highlight-feedback is-warning" aria-live="polite">
+        已跳转到引用页，但未能精确定位原文
+      </div>
     </div>
 
     <el-alert
@@ -344,7 +579,12 @@ onBeforeUnmount(() => {
 .pdf-file-mark { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; border: 1px solid #d8e4f2; border-radius: 8px; color: #2f6db5; background: #f0f6fd; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
 .page-count { flex: 0 0 auto; color: var(--text-secondary); font-size: 12px; font-weight: 650; }
 .pdf-canvas-host { display: grid; min-height: 620px; place-items: start center; overflow: auto; padding: 16px; background: #edf1f5; }
-.pdf-canvas-host canvas { display: block; max-width: 100%; height: auto; background: #fff; box-shadow: 0 4px 18px rgba(23, 32, 51, .12); }
+.pdf-page-container { position: relative; max-width: 100%; background: #fff; box-shadow: 0 4px 18px rgba(23, 32, 51, .12); }
+.pdf-page-container canvas { display: block; max-width: 100%; height: auto; background: #fff; }
+.pdf-highlight-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pdf-highlight { position: absolute; border: 1px solid rgba(217, 155, 0, .58); border-radius: 2px; background: rgba(250, 204, 21, .32); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.highlight-feedback { justify-self: stretch; margin-top: 12px; padding: 8px 12px; border: 1px solid #d7e4f4; border-radius: 7px; color: #3b608c; background: #f7faff; font-size: 12px; line-height: 1.5; text-align: center; }
+.highlight-feedback.is-warning { border-color: #f0dfb4; color: #8a640c; background: #fffaf0; }
 .pdf-state { display: grid; align-self: center; justify-items: center; gap: 10px; max-width: 330px; padding: 42px 22px; color: var(--text-secondary); text-align: center; }
 .pdf-state strong { color: var(--text-primary); font-size: 15px; }
 .pdf-state span:not(.state-mark) { font-size: 13px; line-height: 1.7; }
