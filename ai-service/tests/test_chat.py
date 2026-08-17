@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.api.chat import get_llm_service
 from app.core.config import Settings
 from app.main import app
-from app.services.llm_service import LLMService
+from app.services.llm_service import JSON_MAX_TOKENS, LLMService
 
 
 class ChatApiTest(unittest.TestCase):
@@ -24,7 +24,10 @@ class ChatApiTest(unittest.TestCase):
 
         response = self.client.post(
             "/chat",
-            headers={"X-Service-Token": "development-only-change-me", "X-User-Id": "user-a"},
+            headers={
+                "X-Service-Token": "development-only-change-me",
+                "X-User-Id": "user-a",
+            },
             json={"message": "解释合同中的违约责任"},
         )
 
@@ -34,23 +37,33 @@ class ChatApiTest(unittest.TestCase):
             response.json(),
         )
         self.llm_service.chat.assert_awaited_once_with("解释合同中的违约责任")
+        self.llm_service.chat_json.assert_not_awaited()
 
     def test_chat_rejects_blank_message(self) -> None:
-        response = self.client.post("/chat",
-            headers={"X-Service-Token": "development-only-change-me", "X-User-Id": "user-a"}, json={"message": "   "})
+        response = self.client.post(
+            "/chat",
+            headers={
+                "X-Service-Token": "development-only-change-me",
+                "X-User-Id": "user-a",
+            },
+            json={"message": "   "},
+        )
 
         self.assertEqual(422, response.status_code)
 
 
 class LLMServiceTest(unittest.IsolatedAsyncioTestCase):
-    async def test_chat_uses_deepseek_chat_completion(self) -> None:
-        service = LLMService(
+    def create_service(self) -> LLMService:
+        return LLMService(
             Settings(
                 deepseek_api_key="test-key",
                 deepseek_base_url="https://example.test",
                 deepseek_model="test-model",
             )
         )
+
+    async def test_chat_uses_plain_deepseek_chat_completion(self) -> None:
+        service = self.create_service()
         service._client.chat.completions.create = AsyncMock(
             return_value=SimpleNamespace(
                 choices=[
@@ -69,3 +82,35 @@ class LLMServiceTest(unittest.IsolatedAsyncioTestCase):
             messages=[{"role": "user", "content": "question"}],
             stream=False,
         )
+
+    async def test_chat_json_enables_json_object_and_max_tokens(self) -> None:
+        service = self.create_service()
+        service._client.chat.completions.create = AsyncMock(
+            return_value=SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content='  {"status":"ok"}  '),
+                    )
+                ]
+            )
+        )
+
+        with self.assertLogs("app.services.llm_service", level="INFO") as logs:
+            answer = await service.chat_json("return JSON")
+
+        self.assertEqual('{"status":"ok"}', answer)
+        self.assertGreaterEqual(JSON_MAX_TOKENS, 2048)
+        service._client.chat.completions.create.assert_awaited_once_with(
+            model="test-model",
+            messages=[{"role": "user", "content": "return JSON"}],
+            response_format={"type": "json_object"},
+            max_tokens=JSON_MAX_TOKENS,
+            stream=False,
+        )
+        self.assertIn("finish_reason=stop", "\n".join(logs.output))
+        self.assertIn("response_length=15", "\n".join(logs.output))
+
+
+if __name__ == "__main__":
+    unittest.main()

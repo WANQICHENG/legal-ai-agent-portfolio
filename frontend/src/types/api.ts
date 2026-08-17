@@ -33,3 +33,21 @@ export interface AnalysisTask {
   progress: string
   result: string | null
 }
+
+export type LegalRiskLevel = 'critical' | 'high' | 'medium' | 'low' | 'unknown'
+
+export interface ContractEvidence {
+  document_id: string
+  filename: string
+  page: number | null
+  chunk_index: number
+  quote: string
+}
+
+export interface LegalRiskIssue {
+  clause: string
+  risk: string
+  severity: LegalRiskLevel
+  evidence: ContractEvidence[]
+  suggestion: string
+}

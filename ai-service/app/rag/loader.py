@@ -43,7 +43,12 @@ def _load_txt(filename: str, content: bytes) -> list[Document]:
     return [
         Document(
             page_content=text,
-            metadata={"source": filename, "file_type": "txt"},
+            metadata={
+                "source": filename,
+                "filename": filename,
+                "file_type": "txt",
+                "page": None,
+            },
         )
     ]
 
@@ -56,6 +61,7 @@ def _load_pdf(filename: str, content: bytes) -> list[Document]:
                 page_content=text,
                 metadata={
                     "source": filename,
+                    "filename": filename,
                     "file_type": "pdf",
                     "page": page_number,
                 },
@@ -69,4 +75,3 @@ def _load_pdf(filename: str, content: bytes) -> list[Document]:
     if not documents:
         raise DocumentLoadError("PDF contains no extractable text")
     return documents
-

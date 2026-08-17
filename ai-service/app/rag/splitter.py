@@ -22,12 +22,15 @@ class DocumentSplitter:
         )
 
     def split(self, documents: list[Document]) -> list[Document]:
+        """Split documents while retaining source metadata and global chunk order."""
         chunks = self._splitter.split_documents(documents)
         usable_chunks: list[Document] = []
-        for index, chunk in enumerate(chunks):
+        for chunk in chunks:
             if not chunk.page_content.strip():
                 continue
-            chunk.metadata = {**chunk.metadata, "chunk_index": index}
+            chunk.metadata = {
+                **chunk.metadata,
+                "chunk_index": len(usable_chunks),
+            }
             usable_chunks.append(chunk)
         return usable_chunks
-

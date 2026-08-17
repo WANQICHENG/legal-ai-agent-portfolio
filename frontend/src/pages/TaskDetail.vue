@@ -4,30 +4,27 @@ import { ElMessage } from 'element-plus'
 
 import { getTask } from '@/api/tasks'
 import AppShell from '@/components/AppShell.vue'
-import type { AnalysisTask, TaskStatus } from '@/types/api'
+import type {
+  AnalysisTask,
+  ContractEvidence,
+  LegalRiskIssue,
+  LegalRiskLevel,
+  TaskStatus,
+} from '@/types/api'
 
-type RiskLevel = 'critical' | 'high' | 'medium' | 'low' | 'unknown'
 type TagType = 'danger' | 'warning' | 'success' | 'info'
-
-interface LegalIssue {
-  clause: string
-  risk: string
-  severity: RiskLevel
-  evidence: string
-  suggestion: string
-}
 
 interface ReportSource {
   documentId: string
   filename: string
-  chunkCount: number
-  uploadedAt: string
+  page: number | null
+  chunkIndex: number
 }
 
 interface LegalRiskReport {
   summary: string
-  riskLevel: RiskLevel
-  issues: LegalIssue[]
+  riskLevel: LegalRiskLevel
+  issues: LegalRiskIssue[]
   recommendations: string[]
   sources: ReportSource[]
 }
@@ -51,7 +48,7 @@ let timer: number | undefined
 
 const reviewStages = ['文档解析', '法律条款检索', '风险识别', '生成审查报告']
 
-const riskPresentations: Record<RiskLevel, RiskPresentation> = {
+const riskPresentations: Record<LegalRiskLevel, RiskPresentation> = {
   critical: { label: '严重风险', code: 'CRITICAL', tagType: 'danger', color: '#dc2626' },
   high: { label: '高风险', code: 'HIGH', tagType: 'danger', color: '#e05252' },
   medium: { label: '中风险', code: 'MEDIUM', tagType: 'warning', color: '#d97706' },
@@ -93,7 +90,19 @@ function readString(record: Record<string, unknown>, key: string, fallback = '')
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
-function normalizeRiskLevel(value: unknown): RiskLevel {
+function readNonNegativeInteger(record: Record<string, unknown>, key: string): number | null {
+  const value = record[key]
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+}
+
+function readEvidencePage(record: Record<string, unknown>): number | null | undefined {
+  if (!Object.prototype.hasOwnProperty.call(record, 'page')) return undefined
+  const value = record.page
+  if (value === null) return null
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+function normalizeRiskLevel(value: unknown): LegalRiskLevel {
   if (typeof value !== 'string') return 'unknown'
   const level = value.toLowerCase()
   return level === 'critical' || level === 'high' || level === 'medium' || level === 'low'
@@ -101,13 +110,35 @@ function normalizeRiskLevel(value: unknown): RiskLevel {
     : 'unknown'
 }
 
-function parseIssues(value: unknown): LegalIssue[] {
+function parseEvidence(value: unknown): ContractEvidence[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter(isRecord)
+    .map((item): ContractEvidence | null => {
+      const documentId = readString(item, 'document_id')
+      const filename = readString(item, 'filename')
+      const page = readEvidencePage(item)
+      const chunkIndex = readNonNegativeInteger(item, 'chunk_index')
+      const quote = readString(item, 'quote')
+      if (!documentId || !filename || page === undefined || chunkIndex === null || !quote) return null
+      return {
+        document_id: documentId,
+        filename,
+        page,
+        chunk_index: chunkIndex,
+        quote,
+      }
+    })
+    .filter((item): item is ContractEvidence => item !== null)
+}
+
+function parseIssues(value: unknown): LegalRiskIssue[] {
   if (!Array.isArray(value)) return []
   return value.filter(isRecord).map((issue) => ({
     clause: readString(issue, 'clause', '未标明具体条款'),
     risk: readString(issue, 'risk', '暂无风险说明'),
     severity: normalizeRiskLevel(issue.severity),
-    evidence: readString(issue, 'evidence', '暂无证据说明'),
+    evidence: parseEvidence(issue.evidence),
     suggestion: readString(issue, 'suggestion', '建议由专业律师进一步复核'),
   }))
 }
@@ -120,23 +151,24 @@ function parseRecommendations(value: unknown): string[] {
 
 function parseSources(value: unknown): ReportSource[] {
   if (!Array.isArray(value)) return []
-  const grouped = new Map<string, ReportSource>()
-  value.filter(isRecord).forEach((source, index) => {
-    const filename = readString(source, 'filename', readString(source, 'source', `分析文档 ${index + 1}`))
-    const documentId = readString(source, 'document_id', filename)
-    const declaredChunks = source.chunk_count
-    const chunkCount = typeof declaredChunks === 'number' && declaredChunks > 0 ? declaredChunks : 1
-    const uploadedAt = readString(source, 'uploaded_at')
-    const existing = grouped.get(documentId)
-    if (existing) {
-      existing.chunkCount = typeof declaredChunks === 'number'
-        ? Math.max(existing.chunkCount, chunkCount)
-        : existing.chunkCount + 1
-    } else {
-      grouped.set(documentId, { documentId, filename, chunkCount, uploadedAt })
-    }
-  })
-  return [...grouped.values()]
+  const sources = value
+    .filter(isRecord)
+    .map((source): ReportSource | null => {
+      const documentId = readString(source, 'document_id')
+      const filename = readString(source, 'filename')
+      const page = readEvidencePage(source)
+      const chunkIndex = readNonNegativeInteger(source, 'chunk_index')
+      if (!documentId || !filename || page === undefined || chunkIndex === null) return null
+      return { documentId, filename, page, chunkIndex }
+    })
+    .filter((source): source is ReportSource => source !== null)
+
+  return [...new Map(
+    sources.map((source) => [
+      `${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`,
+      source,
+    ]),
+  ).values()]
 }
 
 function parseReport(rawResult: string | null | undefined): LegalRiskReport | null {
@@ -157,10 +189,8 @@ function parseReport(rawResult: string | null | undefined): LegalRiskReport | nu
   }
 }
 
-function formatDate(value: string): string {
-  if (!value) return '未提供'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('zh-CN')
+function formatEvidencePage(page: number | null): string {
+  return page === null ? '页码不可用' : `第 ${page} 页`
 }
 
 function formatRiskNumber(index: number): string {
@@ -309,7 +339,22 @@ onBeforeUnmount(stopPolling)
                 </section>
                 <section class="report-text-block evidence-block">
                   <h4>证据原文</h4>
-                  <blockquote>{{ issue.evidence }}</blockquote>
+                  <div v-if="issue.evidence.length" class="evidence-list">
+                    <article
+                      v-for="evidence in issue.evidence"
+                      :key="`${evidence.document_id}:${evidence.page ?? 'none'}:${evidence.chunk_index}`"
+                      class="citation-item"
+                    >
+                      <div class="citation-heading">
+                        <span aria-hidden="true">📄</span>
+                        <strong>{{ evidence.filename }}</strong>
+                        <span>· {{ formatEvidencePage(evidence.page) }}</span>
+                      </div>
+                      <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
+                      <blockquote>“{{ evidence.quote }}”</blockquote>
+                    </article>
+                  </div>
+                  <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
                 </section>
                 <section class="report-text-block suggestion-block">
                   <h4>修改建议</h4>
@@ -324,11 +369,15 @@ onBeforeUnmount(stopPolling)
           <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
           <el-empty v-if="!report.sources.length" description="报告未返回来源信息" :image-size="72" />
           <div v-else class="source-grid">
-            <div v-for="source in report.sources" :key="source.documentId" class="source-item">
+            <div
+              v-for="source in report.sources"
+              :key="`${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`"
+              class="source-item"
+            >
               <span class="file-mark large" aria-hidden="true">DOC</span>
               <div>
                 <strong :title="source.filename">{{ source.filename }}</strong>
-                <p>文本片段 {{ source.chunkCount }} · 上传时间 {{ formatDate(source.uploadedAt) }}</p>
+                <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunkIndex }}</p>
               </div>
             </div>
           </div>
@@ -391,7 +440,13 @@ onBeforeUnmount(stopPolling)
 .issue-content { display: grid; gap: 22px; }
 .report-text-block h4 { margin: 0 0 8px; color: var(--text-secondary); font-size: 13px; }
 .report-text-block p { margin: 0; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
-.evidence-block blockquote { margin: 0; padding: 14px 16px; border-left: 3px solid #a8b3c3; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: #475569; background: #f6f8fb; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.evidence-list { display: grid; gap: 14px; }
+.citation-item { padding: 4px 0 4px 16px; border-left: 3px solid #7da9dd; }
+.citation-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--text-secondary); font-size: 13px; }
+.citation-heading strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.citation-location { margin: 5px 0 9px !important; color: var(--text-tertiary); font-size: 12px; }
+.citation-item blockquote { margin: 0; color: #334155; font-size: 14px; line-height: 1.85; white-space: pre-line; overflow-wrap: anywhere; }
+.empty-evidence { color: var(--text-tertiary); font-size: 13px; }
 .suggestion-block { padding: 16px; border: 1px solid #d9e8fb; border-radius: var(--radius-sm); background: #f3f8ff; }
 .suggestion-block h4 { color: #2563a8; }
 .source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -424,6 +479,7 @@ onBeforeUnmount(stopPolling)
   .risk-distribution strong { grid-column: 3; }
   .issue-header { align-items: flex-start; }
   .source-grid, .review-stage-list { grid-template-columns: 1fr; }
+  .citation-item { padding-left: 12px; }
   .failed-actions { flex-direction: column-reverse; }
   .failed-actions .el-button { margin-left: 0; }
 }

@@ -4,18 +4,20 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.evidence import ContractEvidence
+
 
 RiskLevel = Literal["low", "medium", "high", "critical", "unknown"]
 
 
-class Issue(BaseModel):
+class LegalRiskIssue(BaseModel):
     clause: str = Field(min_length=1)
     risk: str = Field(min_length=1)
     severity: RiskLevel
-    evidence: str = Field(min_length=1)
+    evidence: list[ContractEvidence] = Field(min_length=1)
     suggestion: str = Field(min_length=1)
 
-    @field_validator("clause", "risk", "evidence", "suggestion")
+    @field_validator("clause", "risk", "suggestion")
     @classmethod
     def text_fields_must_not_be_blank(cls, value: str) -> str:
         normalized = value.strip()
@@ -24,10 +26,13 @@ class Issue(BaseModel):
         return normalized
 
 
+Issue = LegalRiskIssue
+
+
 class LegalRiskReport(BaseModel):
     summary: str = Field(min_length=1)
     risk_level: RiskLevel
-    issues: list[Issue]
+    issues: list[LegalRiskIssue]
     recommendations: list[str]
     sources: list[dict[str, Any]]
 
@@ -46,4 +51,3 @@ class LegalRiskReport(BaseModel):
         if any(not value for value in normalized):
             raise ValueError("recommendations must not contain blank values")
         return normalized
-

@@ -37,7 +37,8 @@ public class DocumentAnalysisProcessor {
                     Map.of(
                             "skill", skillName,
                             "question", "请审查刚上传的合同并生成结构化法律风险报告",
-                            "top_k", 20),
+                            "top_k", 20,
+                            "context", Map.of("document_id", vectorDocumentId)),
                     AiSkillChatResponse.class);
             if (response == null || response.analysis() == null) {
                 throw new IllegalStateException("AI Service returned an empty analysis result");

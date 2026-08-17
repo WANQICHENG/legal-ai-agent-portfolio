@@ -8,7 +8,10 @@ from app.schemas.agent_skill import AgentSkillChatRequest, AgentSkillChatRespons
 from app.services.llm_service import LLMService, LLMServiceError
 from app.skill.bootstrap import CONTRACT_REVIEW_SKILL_NAME, ensure_contract_review_skill
 from app.skill.executor import SkillExecutor
-from app.skill.executors.contract_review_executor import ContractReviewOutputError
+from app.skill.executors.contract_review_executor import (
+    ContractReviewOutputError,
+    ContractReviewScopeError,
+)
 from app.skill.registry import get_skill_definition
 
 router = APIRouter(prefix="/agent/skill", tags=["agent-skill"])
@@ -28,9 +31,15 @@ async def agent_skill_chat(
     if definition is None:
         raise HTTPException(status_code=404, detail="Skill definition not found")
     try:
-        result = await executor.execute(definition, request.question, {"user_id": user_id, "top_k": request.top_k, "context": request.context})
+        result = await executor.execute(
+            definition,
+            request.question,
+            {**request.context, "user_id": user_id, "top_k": request.top_k},
+        )
     except LookupError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from exc
+    except ContractReviewScopeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ContractReviewOutputError as exc:
         raise HTTPException(status_code=502, detail="AI model returned an invalid legal risk report") from exc
     except LLMServiceError as exc:

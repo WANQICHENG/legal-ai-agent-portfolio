@@ -1,18 +1,50 @@
-"""Structured, user-isolated contract-review Skill."""
+"""Structured, user- and document-isolated contract-review Skill."""
+
 from __future__ import annotations
+
+import logging
 import re
 from typing import Any
+
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
+
 from app.rag.retriever import DocumentRetriever
-from app.schemas.legal_report import LegalRiskReport
+from app.schemas.evidence import ContractEvidence
+from app.schemas.legal_report import LegalRiskIssue, LegalRiskReport
+from app.schemas.model_legal_report import ModelLegalRiskReport, ModelRiskIssue
 from app.services.llm_service import LLMService
 from app.skill.executor import SkillExecutionResult
 from app.skill.models import SkillDefinition
 
+logger = logging.getLogger(__name__)
+
+ALLOWED_RISK_LEVELS = "low, medium, high, critical, unknown"
+
+JSON_OUTPUT_EXAMPLE = """{
+  "summary": "合同总体风险摘要",
+  "risk_level": "high",
+  "issues": [
+    {
+      "clause": "自动续期条款",
+      "risk": "未及时通知可能导致合同自动续期",
+      "severity": "high",
+      "evidence_ids": ["E2"],
+      "suggestion": "明确提前通知期限及终止程序"
+    }
+  ],
+  "recommendations": [
+    "建议调整自动续期机制"
+  ]
+}"""
+
 
 class ContractReviewOutputError(RuntimeError):
     pass
+
+
+class ContractReviewScopeError(ValueError):
+    """Raised before retrieval when a contract review has no document scope."""
 
 
 class ContractReviewExecutor:
@@ -20,45 +52,257 @@ class ContractReviewExecutor:
         self._retriever = retriever
         self._llm_service = llm_service
 
-    async def execute(self, definition: SkillDefinition, question: str, context: dict[str, Any]) -> SkillExecutionResult:
+    async def execute(
+        self,
+        definition: SkillDefinition,
+        question: str,
+        context: dict[str, Any],
+    ) -> SkillExecutionResult:
         user_id = str(context.get("user_id", "")).strip()
         if not user_id:
             raise ValueError("user_id is required")
-        documents = await run_in_threadpool(self._retriever.search, question, user_id, int(context.get("top_k", 5)))
-        retrieved = [{"content": item.page_content, "metadata": item.metadata} for item in documents]
-        sources = [item["metadata"] for item in retrieved]
-        if not retrieved:
+        document_id = str(context.get("document_id", "")).strip()
+        if not document_id:
+            raise ContractReviewScopeError(
+                "document_id is required for contract review"
+            )
+
+        evidence = await run_in_threadpool(
+            self._retriever.search_evidence,
+            question,
+            user_id,
+            int(context.get("top_k", 5)),
+            document_id,
+        )
+        evidence_map = number_evidence(evidence)
+        retrieved_documents = [_evidence_to_retrieved_document(item) for item in evidence]
+
+        if not evidence:
             report = create_empty_evidence_report()
         else:
-            raw = await self._llm_service.chat(build_contract_review_prompt(definition=definition, question=question, retrieved_documents=retrieved, extra_context=context.get("context")))
-            report = parse_legal_risk_report(raw).model_copy(update={"sources": sources})
-        return SkillExecutionResult(skill=definition.name, analysis=report, sources=sources, retrieved_documents=retrieved)
+            raw = await self._llm_service.chat_json(
+                build_contract_review_prompt(
+                    definition=definition,
+                    question=question,
+                    evidence_map=evidence_map,
+                    extra_context=context.get("extra_context"),
+                )
+            )
+            model_report = parse_model_legal_risk_report(raw)
+            report = bind_model_report(model_report, evidence_map)
+
+        return SkillExecutionResult(
+            skill=definition.name,
+            analysis=report,
+            sources=report.sources,
+            retrieved_documents=retrieved_documents,
+        )
 
 
-def parse_legal_risk_report(raw_response: str) -> LegalRiskReport:
+def number_evidence(evidence: list[ContractEvidence]) -> dict[str, ContractEvidence]:
+    """Assign execution-local stable IDs in current retrieval order."""
+    return {f"E{index}": item for index, item in enumerate(evidence, start=1)}
+
+
+def resolve_evidence_ids(
+    evidence_ids: list[str],
+    evidence_map: dict[str, ContractEvidence],
+) -> list[ContractEvidence]:
+    """Resolve known IDs in order, deduplicate them, and ignore unknown IDs."""
+    resolved: list[ContractEvidence] = []
+    seen: set[str] = set()
+    for evidence_id in evidence_ids:
+        if evidence_id in seen:
+            continue
+        seen.add(evidence_id)
+        evidence = evidence_map.get(evidence_id)
+        if evidence is not None:
+            resolved.append(evidence)
+    return resolved
+
+
+def bind_model_report(
+    model_report: ModelLegalRiskReport,
+    evidence_map: dict[str, ContractEvidence],
+) -> LegalRiskReport:
+    """Build the final report using only retriever-owned evidence metadata."""
+    issues: list[LegalRiskIssue] = []
+    cited_evidence: list[ContractEvidence] = []
+
+    for model_issue in model_report.issues:
+        bound_evidence = bind_issue_evidence(model_issue, evidence_map)
+        if not bound_evidence:
+            continue
+        issues.append(
+            LegalRiskIssue(
+                clause=model_issue.clause,
+                risk=model_issue.risk,
+                severity=model_issue.severity,
+                evidence=bound_evidence,
+                suggestion=model_issue.suggestion,
+            )
+        )
+        cited_evidence.extend(bound_evidence)
+
+    if not issues:
+        return LegalRiskReport(
+            summary="证据不足：模型返回的风险事项未能绑定有效合同证据。",
+            risk_level="unknown",
+            issues=[],
+            recommendations=["请由专业律师结合合同原文复核，或补充可检索的合同内容后重新审查。"],
+            sources=[],
+        )
+
+    return LegalRiskReport(
+        summary=model_report.summary,
+        risk_level=model_report.risk_level,
+        issues=issues,
+        recommendations=model_report.recommendations,
+        sources=build_sources(cited_evidence),
+    )
+
+
+def bind_issue_evidence(
+    issue: ModelRiskIssue,
+    evidence_map: dict[str, ContractEvidence],
+) -> list[ContractEvidence]:
+    return resolve_evidence_ids(issue.evidence_ids, evidence_map)
+
+
+def build_sources(evidence: list[ContractEvidence]) -> list[dict[str, Any]]:
+    """Aggregate cited chunks only; model output never controls report sources."""
+    sources: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, int | None, int]] = set()
+    for item in evidence:
+        identity = (item.document_id, item.filename, item.page, item.chunk_index)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        sources.append(
+            {
+                "document_id": item.document_id,
+                "filename": item.filename,
+                "page": item.page,
+                "chunk_index": item.chunk_index,
+            }
+        )
+    return sources
+
+
+def parse_model_legal_risk_report(raw_response: str) -> ModelLegalRiskReport:
     payload = raw_response.strip()
-    match = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", payload, flags=re.DOTALL | re.IGNORECASE)
+    match = re.fullmatch(
+        r"```(?:json)?\s*(.*?)\s*```",
+        payload,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
     if match:
         payload = match.group(1).strip()
     try:
-        return LegalRiskReport.model_validate_json(payload)
-    except (ValidationError, ValueError) as exc:
-        raise ContractReviewOutputError("DeepSeek returned an invalid legal risk report") from exc
+        return ModelLegalRiskReport.model_validate_json(payload)
+    except ValidationError as exc:
+        failed_fields = [
+            {
+                "field": ".".join(str(part) for part in error["loc"]) or "$",
+                "type": error["type"],
+            }
+            for error in exc.errors(include_url=False, include_context=False, include_input=False)
+        ]
+        logger.warning(
+            "Contract review JSON validation failed "
+            "(validation_error_type=%s, failed_fields=%s, response_length=%d)",
+            type(exc).__name__,
+            failed_fields,
+            len(raw_response),
+        )
+        raise ContractReviewOutputError(
+            "DeepSeek returned an invalid legal risk report"
+        ) from exc
+    except ValueError as exc:
+        logger.warning(
+            "Contract review JSON parsing failed "
+            "(validation_error_type=%s, response_length=%d)",
+            type(exc).__name__,
+            len(raw_response),
+        )
+        raise ContractReviewOutputError(
+            "DeepSeek returned an invalid legal risk report"
+        ) from exc
+
+
+def parse_legal_risk_report(raw_response: str) -> ModelLegalRiskReport:
+    """Backward-compatible parser name for the typed LLM intermediate report."""
+    return parse_model_legal_risk_report(raw_response)
 
 
 def create_empty_evidence_report() -> LegalRiskReport:
-    return LegalRiskReport(summary="证据不足：未检索到当前用户的可用合同内容，暂时无法完成风险审查。", risk_level="unknown", issues=[], recommendations=["请上传或补充当前用户可检索的合同正文后重新审查。"], sources=[])
+    return LegalRiskReport(
+        summary="证据不足：未检索到当前用户当前合同的可用内容，暂时无法完成风险审查。",
+        risk_level="unknown",
+        issues=[],
+        recommendations=["请确认当前合同已成功建立索引后重新审查。"],
+        sources=[],
+    )
 
 
-def build_contract_review_prompt(*, definition: SkillDefinition, question: str, retrieved_documents: list[dict[str, Any]], extra_context: Any = None) -> str:
-    evidence = "\n\n".join(f"[资料{i}]\n元数据：" + "，".join(f"{k}={v}" for k, v in sorted(item["metadata"].items())) + f"\n内容：{item['content']}" for i, item in enumerate(retrieved_documents, 1))
+def build_contract_review_prompt(
+    *,
+    definition: SkillDefinition,
+    question: str,
+    evidence_map: dict[str, ContractEvidence],
+    extra_context: Any = None,
+) -> str:
+    evidence_context = "\n\n".join(
+        _format_prompt_evidence(evidence_id, evidence)
+        for evidence_id, evidence in evidence_map.items()
+    )
     return f"""你是中国商事合同审查助手。Skill Definition 是方法而不是合同事实。
 【Skill】{definition.name}：{definition.description}
 【Skill Workflow】{definition.content}
 【用户任务】{question}
 【补充上下文】{extra_context or '无'}
-【当前用户合同检索证据】{evidence}
-只返回一个合法 JSON 对象，不要 Markdown 或额外说明。字段：summary, risk_level, issues, recommendations, sources。
-issues 每项必须含 clause, risk, severity, evidence, suggestion。风险等级仅限 low, medium, high, critical, unknown。
-严格基于证据，不得虚构；证据不足用 unknown；输出仅供律师复核。"""
+【当前用户合同检索证据】
+{evidence_context}
 
+严格遵守以下证据规则：
+1. 只能根据上方提供的编号证据分析，不得捏造合同条款。
+2. 每个 issue 必须返回 evidence_ids，且 evidence_ids 必须是字符串数组，只能使用存在的 E 编号，例如 ["E1"]。
+3. 禁止创建不存在的证据编号。
+4. 禁止输出或生成 document_id、filename、page、chunk_index、quote、sources；这些信息由系统绑定。
+5. 证据不足时降低风险判断或明确说明证据不足，不得将无证据推断写成合同事实。
+
+只返回一个合法 JSON 对象，不要 Markdown、代码围栏或额外说明。
+JSON 顶层必须且只能包含：summary, risk_level, issues, recommendations。
+issues 每项必须且只能包含：clause, risk, severity, evidence_ids, suggestion。
+risk_level 和 severity 只能使用以下小写英文枚举：{ALLOWED_RISK_LEVELS}。
+禁止使用“高风险”“中风险”“严重”或 HIGH、MEDIUM 等非 Schema 值。
+
+严格遵循以下 JSON 结构示例：
+{JSON_OUTPUT_EXAMPLE}
+
+输出仅供律师复核。"""
+
+
+def _format_prompt_evidence(
+    evidence_id: str,
+    evidence: ContractEvidence,
+) -> str:
+    page_label = str(evidence.page) if evidence.page is not None else "无"
+    return (
+        f"[{evidence_id}]\n"
+        f"文件：{evidence.filename}\n"
+        f"页码：{page_label}\n"
+        f"原文：\n{evidence.quote}"
+    )
+
+
+def _evidence_to_retrieved_document(evidence: ContractEvidence) -> dict[str, Any]:
+    return {
+        "content": evidence.quote,
+        "metadata": {
+            "document_id": evidence.document_id,
+            "filename": evidence.filename,
+            "page": evidence.page,
+            "chunk_index": evidence.chunk_index,
+        },
+    }
