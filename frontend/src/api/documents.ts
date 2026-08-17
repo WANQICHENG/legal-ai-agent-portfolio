@@ -7,6 +7,14 @@ export async function listDocuments(): Promise<DocumentItem[]> {
   return response.data.data
 }
 
+export async function getDocumentContent(documentId: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const response = await http.get<ArrayBuffer>(`/documents/${documentId}/content`, {
+    responseType: 'arraybuffer',
+    signal,
+  })
+  return response.data
+}
+
 export async function uploadDocument(file: File, skill: string): Promise<UploadTask> {
   const form = new FormData()
   form.append('file', file)

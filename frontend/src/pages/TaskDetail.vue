@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 
+import { listDocuments } from '@/api/documents'
 import { getTask } from '@/api/tasks'
 import AppShell from '@/components/AppShell.vue'
+import PdfPreview from '@/components/PdfPreview.vue'
 import type {
   AnalysisTask,
   ContractEvidence,
+  DocumentItem,
   LegalRiskIssue,
   LegalRiskLevel,
   TaskStatus,
@@ -42,8 +46,17 @@ interface StatusPresentation {
 }
 
 const props = defineProps<{ id: string }>()
+const route = useRoute()
 const task = ref<AnalysisTask>()
 const loading = ref(false)
+const currentDocument = ref<DocumentItem>()
+const documentContextLoading = ref(false)
+const documentContextError = ref('')
+const selectedPage = ref<number | null>(null)
+const selectedEvidencePage = ref<number | null>(null)
+const selectedEvidenceKey = ref<string | null>(null)
+const previewTotalPages = ref(0)
+const citationNotice = ref('')
 let timer: number | undefined
 
 const reviewStages = ['文档解析', '法律条款检索', '风险识别', '生成审查报告']
@@ -80,6 +93,7 @@ const severityDistribution = computed(() => {
     low: issues.filter((issue) => issue.severity === 'low').length,
   }
 })
+const isPdfDocument = computed(() => currentDocument.value?.filename.toLowerCase().endsWith('.pdf') ?? false)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -99,7 +113,7 @@ function readEvidencePage(record: Record<string, unknown>): number | null | unde
   if (!Object.prototype.hasOwnProperty.call(record, 'page')) return undefined
   const value = record.page
   if (value === null) return null
-  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+  return typeof value === 'number' && Number.isInteger(value) ? value : undefined
 }
 
 function normalizeRiskLevel(value: unknown): LegalRiskLevel {
@@ -190,11 +204,103 @@ function parseReport(rawResult: string | null | undefined): LegalRiskReport | nu
 }
 
 function formatEvidencePage(page: number | null): string {
-  return page === null ? '页码不可用' : `第 ${page} 页`
+  if (page === null) return '页码不可用'
+  return page < 1 ? '页码无效' : `第 ${page} 页`
 }
 
 function formatRiskNumber(index: number): string {
   return String(index + 1).padStart(2, '0')
+}
+
+function normalizeDocumentId(value: number | string): string {
+  return String(value).trim()
+}
+
+function evidenceKey(evidence: ContractEvidence): string {
+  return `${normalizeDocumentId(evidence.document_id)}:${evidence.page ?? 'none'}:${evidence.chunk_index}`
+}
+
+function isEvidenceForCurrentDocument(evidence: ContractEvidence): boolean {
+  const vectorDocumentId = currentDocument.value?.documentId
+  if (!vectorDocumentId) return false
+  return normalizeDocumentId(evidence.document_id) === normalizeDocumentId(vectorDocumentId)
+}
+
+function evidenceActionMessage(evidence: ContractEvidence): string {
+  if (evidence.page === null) return '页码不可用'
+  if (!currentDocument.value) return documentContextLoading.value ? '正在确认当前合同' : '当前合同原文件不可用'
+  if (!isEvidenceForCurrentDocument(evidence)) return '引用文档与当前合同不匹配'
+  if (!isPdfDocument.value) return '当前文件不支持 PDF 在线预览'
+  if (evidence.page < 1 || (previewTotalPages.value > 0 && evidence.page > previewTotalPages.value)) {
+    return '引用页码超出文档范围'
+  }
+  return ''
+}
+
+function canViewEvidence(evidence: ContractEvidence): boolean {
+  return evidenceActionMessage(evidence) === ''
+}
+
+function viewEvidence(evidence: ContractEvidence) {
+  if (!canViewEvidence(evidence) || evidence.page === null) return
+  selectedEvidenceKey.value = evidenceKey(evidence)
+  selectedEvidencePage.value = evidence.page
+  selectedPage.value = evidence.page
+  citationNotice.value = ''
+}
+
+function handlePreviewPageChange(page: number) {
+  selectedPage.value = page
+  if (selectedEvidencePage.value !== null && selectedEvidencePage.value !== page) {
+    selectedEvidenceKey.value = null
+    selectedEvidencePage.value = null
+  }
+}
+
+function handlePageCountChange(pageCount: number) {
+  previewTotalPages.value = pageCount
+  if (
+    selectedEvidencePage.value !== null
+    && pageCount > 0
+    && (selectedEvidencePage.value < 1 || selectedEvidencePage.value > pageCount)
+  ) {
+    handleInvalidTargetPage('引用页码超出文档范围')
+  }
+}
+
+function handleInvalidTargetPage(message: string) {
+  selectedEvidenceKey.value = null
+  selectedEvidencePage.value = null
+  selectedPage.value = null
+  citationNotice.value = message
+}
+
+function getRouteDocumentId(): number | null {
+  const value = Array.isArray(route.query.documentId) ? route.query.documentId[0] : route.query.documentId
+  if (typeof value !== 'string') return null
+  const documentId = Number(value)
+  return Number.isInteger(documentId) && documentId > 0 ? documentId : null
+}
+
+async function loadDocumentContext() {
+  documentContextLoading.value = true
+  documentContextError.value = ''
+  try {
+    const documents = await listDocuments()
+    const taskId = Number(props.id)
+    const routeDocumentId = getRouteDocumentId()
+    const routeDocument = routeDocumentId === null
+      ? undefined
+      : documents.find((document) => document.id === routeDocumentId && document.taskId === taskId)
+    currentDocument.value = routeDocument ?? documents.find((document) => document.taskId === taskId)
+    if (!currentDocument.value) {
+      documentContextError.value = '无法确定当前任务对应的原始合同，风险报告仍可正常查看。'
+    }
+  } catch {
+    documentContextError.value = '原始合同信息加载失败，风险报告仍可正常查看。'
+  } finally {
+    documentContextLoading.value = false
+  }
 }
 
 function stopPolling() {
@@ -219,7 +325,10 @@ async function loadTask() {
   }
 }
 
-onMounted(loadTask)
+onMounted(() => {
+  void loadTask()
+  void loadDocumentContext()
+})
 onBeforeUnmount(stopPolling)
 </script>
 
@@ -274,114 +383,173 @@ onBeforeUnmount(stopPolling)
       </template>
 
       <template v-else-if="task?.status === 'SUCCESS' && report">
-        <el-card shadow="never" class="content-card overview-card" :style="{ '--risk-color': overallRisk.color }">
-          <div class="overview-layout">
-            <div class="overall-risk">
-              <p class="section-kicker">总体风险</p>
-              <div class="overall-risk-title">
-                <span class="risk-dot" aria-hidden="true"></span>
-                <strong>{{ overallRisk.label }}</strong>
-                <el-tag :type="overallRisk.tagType" size="large">{{ overallRisk.code }}</el-tag>
-              </div>
-              <p>发现 <strong>{{ report.issues.length }}</strong> 项风险</p>
-            </div>
-            <div class="risk-distribution" aria-label="风险严重程度分布">
-              <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
-              <div><span class="distribution-dot medium"></span><span>中风险</span><strong>{{ severityDistribution.medium }}</strong></div>
-              <div><span class="distribution-dot low"></span><span>低风险</span><strong>{{ severityDistribution.low }}</strong></div>
-            </div>
-          </div>
-        </el-card>
+        <div class="success-layout">
+          <aside class="pdf-column" aria-label="原合同 PDF 预览">
+            <PdfPreview
+              v-if="currentDocument && isPdfDocument"
+              :document-id="currentDocument.id"
+              :filename="currentDocument.filename"
+              :target-page="selectedPage"
+              @page-change="handlePreviewPageChange"
+              @page-count-change="handlePageCountChange"
+              @target-page-invalid="handleInvalidTargetPage"
+            />
+            <el-card v-else v-loading="documentContextLoading" shadow="never" class="pdf-unavailable-card">
+              <span class="pdf-unavailable-mark" aria-hidden="true">PDF</span>
+              <h2>{{ currentDocument && !isPdfDocument ? '当前文件不支持 PDF 预览' : '原始合同暂不可预览' }}</h2>
+              <p>
+                {{ currentDocument && !isPdfDocument
+                  ? '当前合同不是 PDF 文件，仍可查看风险报告与引用证据。'
+                  : (documentContextError || '正在确认当前任务对应的原始合同。') }}
+              </p>
+            </el-card>
+          </aside>
 
-        <el-card shadow="never" class="content-card report-section">
-          <template #header><div class="section-title"><span></span><h2>合同摘要</h2></div></template>
-          <p class="summary-text">{{ report.summary }}</p>
-        </el-card>
+          <main class="report-column">
+            <el-alert
+              v-if="citationNotice"
+              class="citation-notice"
+              :title="citationNotice"
+              type="warning"
+              :closable="true"
+              show-icon
+              @close="citationNotice = ''"
+            />
 
-        <el-card v-if="report.recommendations.length" shadow="never" class="content-card report-section">
-          <template #header><div class="section-title"><span></span><h2>总体建议</h2></div></template>
-          <ul class="recommendation-list">
-            <li v-for="(recommendation, index) in report.recommendations" :key="`${index}-${recommendation}`">
-              <span>{{ index + 1 }}</span>
-              <p>{{ recommendation }}</p>
-            </li>
-          </ul>
-        </el-card>
-
-        <section class="report-section">
-          <div class="section-heading">
-            <div class="section-title"><span></span><h2>风险事项</h2></div>
-            <el-tag type="info" effect="plain">共 {{ report.issues.length }} 项</el-tag>
-          </div>
-          <el-empty v-if="!report.issues.length" description="未发现明确风险事项" />
-          <div v-else class="issue-list">
-            <el-card
-              v-for="(issue, index) in report.issues"
-              :key="`${index}-${issue.clause}`"
-              shadow="never"
-              class="issue-card"
-            >
-              <template #header>
-                <div class="issue-header">
-                  <div class="issue-heading-copy">
-                    <span class="issue-number">风险 {{ formatRiskNumber(index) }}</span>
-                    <h3>{{ issue.clause }}</h3>
+            <el-card shadow="never" class="content-card overview-card" :style="{ '--risk-color': overallRisk.color }">
+              <div class="overview-layout">
+                <div class="overall-risk">
+                  <p class="section-kicker">总体风险</p>
+                  <div class="overall-risk-title">
+                    <span class="risk-dot" aria-hidden="true"></span>
+                    <strong>{{ overallRisk.label }}</strong>
+                    <el-tag :type="overallRisk.tagType" size="large">{{ overallRisk.code }}</el-tag>
                   </div>
-                  <el-tag :type="riskPresentations[issue.severity].tagType">
-                    {{ riskPresentations[issue.severity].label }}
-                  </el-tag>
+                  <p>发现 <strong>{{ report.issues.length }}</strong> 项风险</p>
                 </div>
-              </template>
-              <div class="issue-content">
-                <section class="report-text-block">
-                  <h4>风险说明</h4>
-                  <p>{{ issue.risk }}</p>
-                </section>
-                <section class="report-text-block evidence-block">
-                  <h4>证据原文</h4>
-                  <div v-if="issue.evidence.length" class="evidence-list">
-                    <article
-                      v-for="evidence in issue.evidence"
-                      :key="`${evidence.document_id}:${evidence.page ?? 'none'}:${evidence.chunk_index}`"
-                      class="citation-item"
-                    >
-                      <div class="citation-heading">
-                        <span aria-hidden="true">📄</span>
-                        <strong>{{ evidence.filename }}</strong>
-                        <span>· {{ formatEvidencePage(evidence.page) }}</span>
-                      </div>
-                      <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
-                      <blockquote>“{{ evidence.quote }}”</blockquote>
-                    </article>
-                  </div>
-                  <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
-                </section>
-                <section class="report-text-block suggestion-block">
-                  <h4>修改建议</h4>
-                  <p>{{ issue.suggestion }}</p>
-                </section>
+                <div class="risk-distribution" aria-label="风险严重程度分布">
+                  <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
+                  <div><span class="distribution-dot medium"></span><span>中风险</span><strong>{{ severityDistribution.medium }}</strong></div>
+                  <div><span class="distribution-dot low"></span><span>低风险</span><strong>{{ severityDistribution.low }}</strong></div>
+                </div>
               </div>
             </el-card>
-          </div>
-        </section>
 
-        <el-card shadow="never" class="content-card report-section sources-section">
-          <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
-          <el-empty v-if="!report.sources.length" description="报告未返回来源信息" :image-size="72" />
-          <div v-else class="source-grid">
-            <div
-              v-for="source in report.sources"
-              :key="`${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`"
-              class="source-item"
-            >
-              <span class="file-mark large" aria-hidden="true">DOC</span>
-              <div>
-                <strong :title="source.filename">{{ source.filename }}</strong>
-                <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunkIndex }}</p>
+            <el-card shadow="never" class="content-card report-section">
+              <template #header><div class="section-title"><span></span><h2>合同摘要</h2></div></template>
+              <p class="summary-text">{{ report.summary }}</p>
+            </el-card>
+
+            <el-card v-if="report.recommendations.length" shadow="never" class="content-card report-section">
+              <template #header><div class="section-title"><span></span><h2>总体建议</h2></div></template>
+              <ul class="recommendation-list">
+                <li v-for="(recommendation, index) in report.recommendations" :key="`${index}-${recommendation}`">
+                  <span>{{ index + 1 }}</span>
+                  <p>{{ recommendation }}</p>
+                </li>
+              </ul>
+            </el-card>
+
+            <section class="report-section">
+              <div class="section-heading">
+                <div class="section-title"><span></span><h2>风险事项</h2></div>
+                <el-tag type="info" effect="plain">共 {{ report.issues.length }} 项</el-tag>
               </div>
-            </div>
-          </div>
-        </el-card>
+              <el-empty v-if="!report.issues.length" description="未发现明确风险事项" />
+              <div v-else class="issue-list">
+                <el-card
+                  v-for="(issue, index) in report.issues"
+                  :key="`${index}-${issue.clause}`"
+                  shadow="never"
+                  class="issue-card"
+                >
+                  <template #header>
+                    <div class="issue-header">
+                      <div class="issue-heading-copy">
+                        <span class="issue-number">风险 {{ formatRiskNumber(index) }}</span>
+                        <h3>{{ issue.clause }}</h3>
+                      </div>
+                      <el-tag :type="riskPresentations[issue.severity].tagType">
+                        {{ riskPresentations[issue.severity].label }}
+                      </el-tag>
+                    </div>
+                  </template>
+                  <div class="issue-content">
+                    <section class="report-text-block">
+                      <h4>风险说明</h4>
+                      <p>{{ issue.risk }}</p>
+                    </section>
+                    <section class="report-text-block evidence-block">
+                      <h4>证据原文</h4>
+                      <div v-if="issue.evidence.length" class="evidence-list">
+                        <article
+                          v-for="evidence in issue.evidence"
+                          :key="evidenceKey(evidence)"
+                          class="citation-item"
+                          :class="{ 'is-active': selectedEvidenceKey === evidenceKey(evidence) }"
+                        >
+                          <div class="citation-topline">
+                            <div class="citation-heading">
+                              <span aria-hidden="true">📄</span>
+                              <strong>{{ evidence.filename }}</strong>
+                              <span>· {{ formatEvidencePage(evidence.page) }}</span>
+                            </div>
+                            <div class="citation-actions">
+                              <el-tag
+                                v-if="selectedEvidenceKey === evidenceKey(evidence)"
+                                type="primary"
+                                effect="light"
+                                size="small"
+                              >
+                                正在查看
+                              </el-tag>
+                              <el-button
+                                type="primary"
+                                link
+                                :disabled="!canViewEvidence(evidence)"
+                                @click="viewEvidence(evidence)"
+                              >
+                                查看原文
+                              </el-button>
+                            </div>
+                          </div>
+                          <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
+                          <blockquote>“{{ evidence.quote }}”</blockquote>
+                          <p v-if="evidenceActionMessage(evidence)" class="citation-action-note">
+                            {{ evidenceActionMessage(evidence) }}
+                          </p>
+                        </article>
+                      </div>
+                      <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
+                    </section>
+                    <section class="report-text-block suggestion-block">
+                      <h4>修改建议</h4>
+                      <p>{{ issue.suggestion }}</p>
+                    </section>
+                  </div>
+                </el-card>
+              </div>
+            </section>
+
+            <el-card shadow="never" class="content-card report-section sources-section">
+              <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
+              <el-empty v-if="!report.sources.length" description="报告未返回来源信息" :image-size="72" />
+              <div v-else class="source-grid">
+                <div
+                  v-for="source in report.sources"
+                  :key="`${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`"
+                  class="source-item"
+                >
+                  <span class="file-mark large" aria-hidden="true">DOC</span>
+                  <div>
+                    <strong :title="source.filename">{{ source.filename }}</strong>
+                    <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunkIndex }}</p>
+                  </div>
+                </div>
+              </div>
+            </el-card>
+          </main>
+        </div>
       </template>
 
       <el-alert
@@ -403,16 +571,25 @@ onBeforeUnmount(stopPolling)
 .back-link { padding: 0; color: var(--text-secondary); }
 .back-link:hover { color: var(--el-color-primary); }
 .task-number { color: var(--text-tertiary); font-size: 13px; }
+.success-layout { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); align-items: start; gap: 24px; }
+.pdf-column, .report-column { min-width: 0; }
+.pdf-column { position: sticky; top: 82px; }
+.citation-notice { margin-bottom: 14px; }
+.pdf-unavailable-card { min-height: 360px; border-color: var(--border-color); border-radius: var(--radius-md); text-align: center; }
+.pdf-unavailable-card :deep(.el-card__body) { display: grid; min-height: 360px; align-content: center; justify-items: center; gap: 12px; padding: 36px; }
+.pdf-unavailable-card h2 { margin: 0; font-size: 17px; }
+.pdf-unavailable-card p { max-width: 360px; margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.75; }
+.pdf-unavailable-mark { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #d8e4f2; border-radius: 12px; color: #2f6db5; background: #f0f6fd; font-size: 10px; font-weight: 800; }
 .overview-card { border-top: 3px solid var(--risk-color); }
-.overview-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); align-items: center; gap: 40px; }
+.overview-layout { display: grid; grid-template-columns: 1fr; align-items: center; gap: 24px; }
 .section-kicker { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
-.overall-risk-title { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.overall-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
 .overall-risk-title > strong { font-size: 26px; }
 .overall-risk > p:last-child { margin: 0; color: var(--text-secondary); }
 .overall-risk > p:last-child strong { color: var(--text-primary); font-size: 18px; }
 .risk-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--risk-color); box-shadow: 0 0 0 5px color-mix(in srgb, var(--risk-color) 12%, transparent); }
 .risk-distribution { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
-.risk-distribution > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; padding: 16px; }
+.risk-distribution > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; padding: 14px; }
 .risk-distribution > div + div { border-left: 1px solid var(--border-color); }
 .risk-distribution strong { grid-column: 2; font-size: 22px; }
 .risk-distribution span:not(.distribution-dot) { color: var(--text-secondary); font-size: 12px; }
@@ -426,7 +603,7 @@ onBeforeUnmount(stopPolling)
 .section-title > span { width: 3px; height: 20px; border-radius: 3px; background: var(--el-color-primary); }
 .section-title h2, .section-heading h2 { margin: 0; font-size: 18px; }
 .section-heading { justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.summary-text { max-width: 900px; margin: 0; color: var(--text-regular); font-size: 15px; line-height: 2; white-space: pre-line; overflow-wrap: anywhere; }
+.summary-text { margin: 0; color: var(--text-regular); font-size: 15px; line-height: 2; white-space: pre-line; overflow-wrap: anywhere; }
 .recommendation-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .recommendation-list li { display: grid; grid-template-columns: 26px 1fr; align-items: start; gap: 12px; }
 .recommendation-list li > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--el-color-primary); background: var(--el-color-primary-light-9); font-size: 12px; font-weight: 700; }
@@ -441,15 +618,20 @@ onBeforeUnmount(stopPolling)
 .report-text-block h4 { margin: 0 0 8px; color: var(--text-secondary); font-size: 13px; }
 .report-text-block p { margin: 0; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
 .evidence-list { display: grid; gap: 14px; }
-.citation-item { padding: 4px 0 4px 16px; border-left: 3px solid #7da9dd; }
+.citation-item { padding: 12px 12px 12px 16px; border: 1px solid transparent; border-left: 3px solid #7da9dd; border-radius: 0 8px 8px 0; background: #fbfdff; }
+.citation-item.is-active { border-color: #b9d3f2; border-left-color: var(--el-color-primary); background: #f2f7fd; box-shadow: 0 0 0 1px rgba(36, 94, 168, .04); }
+.citation-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .citation-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--text-secondary); font-size: 13px; }
 .citation-heading strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.citation-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
+.citation-actions .el-button { margin-left: 0; }
 .citation-location { margin: 5px 0 9px !important; color: var(--text-tertiary); font-size: 12px; }
 .citation-item blockquote { margin: 0; color: #334155; font-size: 14px; line-height: 1.85; white-space: pre-line; overflow-wrap: anywhere; }
+.citation-action-note { margin-top: 9px !important; color: var(--text-tertiary); font-size: 12px; }
 .empty-evidence { color: var(--text-tertiary); font-size: 13px; }
 .suggestion-block { padding: 16px; border: 1px solid #d9e8fb; border-radius: var(--radius-sm); background: #f3f8ff; }
 .suggestion-block h4 { color: #2563a8; }
-.source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.source-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .source-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
 .source-item > div { min-width: 0; }
 .source-item strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -470,16 +652,22 @@ onBeforeUnmount(stopPolling)
 .error-detail p { margin: 8px 0 0; color: #7f1d1d; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
 .failed-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 
+@media (max-width: 1020px) {
+  .success-layout { grid-template-columns: 1fr; }
+  .pdf-column { position: static; }
+}
+
 @media (max-width: 767px) {
   .report-heading { align-items: flex-start; }
-  .overview-layout { grid-template-columns: 1fr; gap: 24px; }
   .risk-distribution { grid-template-columns: 1fr; }
   .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }
   .risk-distribution > div + div { border-top: 1px solid var(--border-color); border-left: 0; }
   .risk-distribution strong { grid-column: 3; }
   .issue-header { align-items: flex-start; }
-  .source-grid, .review-stage-list { grid-template-columns: 1fr; }
-  .citation-item { padding-left: 12px; }
+  .review-stage-list { grid-template-columns: 1fr; }
+  .citation-topline { display: grid; }
+  .citation-actions { justify-content: space-between; }
+  .citation-item { padding: 12px; }
   .failed-actions { flex-direction: column-reverse; }
   .failed-actions .el-button { margin-left: 0; }
 }
