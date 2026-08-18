@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.agent_core.errors import AgentCoreError
 from app.api.chat import get_llm_service
 from app.api.rag_chat import get_retriever
 from app.core.security import get_internal_user_id
@@ -44,4 +45,9 @@ async def agent_skill_chat(
         raise HTTPException(status_code=502, detail="AI model returned an invalid legal risk report") from exc
     except LLMServiceError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="AI model service is temporarily unavailable") from exc
+    except AgentCoreError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Agent contract review failed",
+        ) from exc
     return AgentSkillChatResponse(skill=result.skill, analysis=result.analysis, sources=result.sources)

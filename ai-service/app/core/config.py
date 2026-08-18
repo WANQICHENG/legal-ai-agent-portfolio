@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_url: str | None = None
     vector_db_path: str = "./data/chroma"
     embedding_model: str = "all-MiniLM-L6-v2"
+    agent_core_v2_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

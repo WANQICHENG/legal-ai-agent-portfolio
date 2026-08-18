@@ -7,6 +7,18 @@ class AgentCoreError(RuntimeError):
     error_code = "agent_core_error"
 
 
+class AgentCoreExecutionError(AgentCoreError):
+    """Raised when the integrated graph cannot produce a verified result."""
+
+    error_code = "agent_core_execution_error"
+
+
+class AgentReportAdapterError(AgentCoreError):
+    """Raised when verified output cannot be safely mapped to a public report."""
+
+    error_code = "agent_report_adapter_error"
+
+
 class AgentPlanningError(AgentCoreError):
     """Raised when a plan is invalid or violates runtime policy."""
 

@@ -9,11 +9,15 @@ from typing import Any
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app.agent_core.report_adapter import AgentReportAdapter
+from app.agent_core.runner import AgentCoreRunner
+from app.core.config import get_settings
 from app.rag.retriever import DocumentRetriever
 from app.schemas.evidence import ContractEvidence
 from app.schemas.legal_report import LegalRiskIssue, LegalRiskReport
 from app.schemas.model_legal_report import ModelLegalRiskReport, ModelRiskIssue
 from app.services.llm_service import LLMService
+from app.skill.evidence_binding import build_sources
 from app.skill.executor import SkillExecutionResult
 from app.skill.models import SkillDefinition
 
@@ -48,9 +52,24 @@ class ContractReviewScopeError(ValueError):
 
 
 class ContractReviewExecutor:
-    def __init__(self, retriever: DocumentRetriever, llm_service: LLMService) -> None:
+    def __init__(
+        self,
+        retriever: DocumentRetriever,
+        llm_service: LLMService,
+        *,
+        agent_core_v2_enabled: bool | None = None,
+        agent_core_runner: AgentCoreRunner | None = None,
+        report_adapter: AgentReportAdapter | None = None,
+    ) -> None:
         self._retriever = retriever
         self._llm_service = llm_service
+        self._agent_core_v2_enabled = (
+            get_settings().agent_core_v2_enabled
+            if agent_core_v2_enabled is None
+            else agent_core_v2_enabled
+        )
+        self._agent_core_runner = agent_core_runner
+        self._report_adapter = report_adapter or AgentReportAdapter()
 
     async def execute(
         self,
@@ -67,6 +86,63 @@ class ContractReviewExecutor:
                 "document_id is required for contract review"
             )
 
+        if self._agent_core_v2_enabled:
+            return await self._execute_agent_core(
+                definition=definition,
+                question=question,
+                user_id=user_id,
+                document_id=document_id,
+            )
+        return await self._execute_legacy(
+            definition=definition,
+            question=question,
+            context=context,
+            user_id=user_id,
+            document_id=document_id,
+        )
+
+    async def _execute_agent_core(
+        self,
+        *,
+        definition: SkillDefinition,
+        question: str,
+        user_id: str,
+        document_id: str,
+    ) -> SkillExecutionResult:
+        runner = self._agent_core_runner or AgentCoreRunner.from_services(
+            retriever=self._retriever,
+            llm_service=self._llm_service,
+        )
+        verified = await runner.run(
+            user_id=user_id,
+            document_id=document_id,
+            question=question,
+            skill=definition.name,
+        )
+        report = self._report_adapter.from_verified(
+            verified,
+            expected_document_id=document_id,
+        )
+        retrieved_documents = [
+            _evidence_to_retrieved_document(item)
+            for item in _report_evidence(report)
+        ]
+        return SkillExecutionResult(
+            skill=definition.name,
+            analysis=report,
+            sources=report.sources,
+            retrieved_documents=retrieved_documents,
+        )
+
+    async def _execute_legacy(
+        self,
+        *,
+        definition: SkillDefinition,
+        question: str,
+        context: dict[str, Any],
+        user_id: str,
+        document_id: str,
+    ) -> SkillExecutionResult:
         evidence = await run_in_threadpool(
             self._retriever.search_evidence,
             question,
@@ -167,26 +243,6 @@ def bind_issue_evidence(
     evidence_map: dict[str, ContractEvidence],
 ) -> list[ContractEvidence]:
     return resolve_evidence_ids(issue.evidence_ids, evidence_map)
-
-
-def build_sources(evidence: list[ContractEvidence]) -> list[dict[str, Any]]:
-    """Aggregate cited chunks only; model output never controls report sources."""
-    sources: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, int | None, int]] = set()
-    for item in evidence:
-        identity = (item.document_id, item.filename, item.page, item.chunk_index)
-        if identity in seen:
-            continue
-        seen.add(identity)
-        sources.append(
-            {
-                "document_id": item.document_id,
-                "filename": item.filename,
-                "page": item.page,
-                "chunk_index": item.chunk_index,
-            }
-        )
-    return sources
 
 
 def parse_model_legal_risk_report(raw_response: str) -> ModelLegalRiskReport:
@@ -294,6 +350,25 @@ def _format_prompt_evidence(
         f"页码：{page_label}\n"
         f"原文：\n{evidence.quote}"
     )
+
+
+def _report_evidence(report: LegalRiskReport) -> list[ContractEvidence]:
+    evidence: list[ContractEvidence] = []
+    seen: set[tuple[str, str, int | None, int, str]] = set()
+    for issue in report.issues:
+        for item in issue.evidence:
+            identity = (
+                item.document_id,
+                item.filename,
+                item.page,
+                item.chunk_index,
+                item.quote,
+            )
+            if identity in seen:
+                continue
+            seen.add(identity)
+            evidence.append(item)
+    return evidence
 
 
 def _evidence_to_retrieved_document(evidence: ContractEvidence) -> dict[str, Any]:
