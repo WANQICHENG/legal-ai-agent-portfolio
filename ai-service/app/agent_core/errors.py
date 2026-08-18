@@ -13,6 +13,24 @@ class AgentPlanningError(AgentCoreError):
     error_code = "agent_planning_error"
 
 
+class AgentEvidenceError(AgentCoreError):
+    """Raised when trusted tool evidence cannot be collected or validated."""
+
+    error_code = "agent_evidence_error"
+
+
+class AgentReasoningError(AgentCoreError):
+    """Raised when the reasoner returns invalid structured candidates."""
+
+    error_code = "agent_reasoning_error"
+
+
+class AgentVerificationError(AgentCoreError):
+    """Raised when semantic verification output is structurally invalid."""
+
+    error_code = "agent_verification_error"
+
+
 class AgentToolError(AgentCoreError):
     """Base class for tool lookup, validation, or execution failures."""
 

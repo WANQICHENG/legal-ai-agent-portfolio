@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.evidence import ContractEvidence
+from app.schemas.legal_report import RiskLevel
 
 
 class AgentRunMode(StrEnum):
@@ -140,3 +141,102 @@ class ToolExecutionResult(BaseModel):
     success: bool
     data: dict[str, Any]
     result_count: int = Field(ge=0)
+
+
+class ModelCandidateRiskIssue(BaseModel):
+    """LLM-owned risk fields that can only refer to system evidence IDs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    clause: str
+    risk: str
+    severity: RiskLevel
+    evidence_ids: list[str]
+    suggestion: str
+
+    @field_validator("clause", "risk", "suggestion")
+    @classmethod
+    def candidate_text_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("candidate text must not be blank")
+        return normalized
+
+    @field_validator("evidence_ids")
+    @classmethod
+    def candidate_evidence_ids_must_not_be_blank(cls, values: list[str]) -> list[str]:
+        normalized = [value.strip() for value in values]
+        if any(not value for value in normalized):
+            raise ValueError("candidate evidence IDs must not be blank")
+        return normalized
+
+
+class ModelCandidateAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    issues: list[ModelCandidateRiskIssue]
+
+
+class CandidateRiskIssue(BaseModel):
+    """Runtime candidate with a system-assigned, non-LLM ID."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str = Field(pattern=r"^R[1-9][0-9]*$")
+    clause: str
+    risk: str
+    severity: RiskLevel
+    evidence_ids: list[str]
+    suggestion: str
+
+
+class VerificationStatus(StrEnum):
+    SUPPORTED = "supported"
+    NEEDS_MORE_EVIDENCE = "needs_more_evidence"
+    UNSUPPORTED = "unsupported"
+
+
+class IssueVerification(BaseModel):
+    """Small semantic-verifier decision; never a reasoning transcript."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str = Field(pattern=r"^R[1-9][0-9]*$")
+    status: VerificationStatus
+    supported_evidence_ids: list[str]
+    reason_code: str
+    retry_queries: list[str] = Field(default_factory=list)
+
+
+class VerificationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    issues: list[IssueVerification]
+    requires_more_evidence: bool
+    retry_queries: list[str]
+    supported_count: int = Field(ge=0)
+    unsupported_count: int = Field(ge=0)
+    needs_more_evidence_count: int = Field(ge=0)
+
+
+class VerifiedRiskIssue(BaseModel):
+    """Internal final issue bound only to trusted runtime evidence."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str
+    clause: str
+    risk: str
+    severity: RiskLevel
+    evidence_ids: list[str]
+    evidence: list[ContractEvidence] = Field(min_length=1)
+    suggestion: str
+
+
+class VerifiedAgentResult(BaseModel):
+    """Phase 1B internal result; adaptation to LegalRiskReport is Phase 1C."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    summary: str
+    issues: list[VerifiedRiskIssue]

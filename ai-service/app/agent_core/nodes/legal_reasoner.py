@@ -1,0 +1,106 @@
+"""Evidence-bounded structured legal risk candidate generation."""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Protocol
+
+from pydantic import ValidationError
+
+from app.agent_core.errors import AgentReasoningError
+from app.agent_core.schemas import CandidateRiskIssue, ModelCandidateAnalysis
+from app.agent_core.state import AgentState
+from app.agent_core.tracing import NodeTrace, elapsed_ms, trace_started
+
+
+class ReasonerLLM(Protocol):
+    async def chat_json(self, message: str) -> str: ...
+
+
+class LegalReasoner:
+    def __init__(self, llm_service: ReasonerLLM) -> None:
+        self._llm_service = llm_service
+
+    async def reason(self, state: AgentState) -> dict[str, Any]:
+        started_at = trace_started()
+        evidence_pool = state["evidence_pool"]
+        if not evidence_pool:
+            return {
+                "candidate_issues": [],
+                "node_trace": [
+                    *state["node_trace"],
+                    NodeTrace(
+                        node="legal_reasoner",
+                        status="success",
+                        duration_ms=elapsed_ms(started_at),
+                        summary="candidate_count=0, empty_evidence_guard=true",
+                    ),
+                ],
+            }
+
+        plan = state["plan"]
+        if plan is None:
+            raise AgentReasoningError("legal reasoner requires an AgentPlan")
+
+        prompt = _build_reasoner_prompt(state)
+        try:
+            raw = await self._llm_service.chat_json(prompt)
+            model_analysis = ModelCandidateAnalysis.model_validate_json(raw)
+        except (ValidationError, ValueError, TypeError) as exc:
+            raise AgentReasoningError(
+                "legal reasoner returned invalid structured candidates"
+            ) from exc
+
+        candidates = [
+            CandidateRiskIssue(
+                candidate_id=f"R{index}",
+                clause=issue.clause,
+                risk=issue.risk,
+                severity=issue.severity,
+                evidence_ids=issue.evidence_ids,
+                suggestion=issue.suggestion,
+            )
+            for index, issue in enumerate(model_analysis.issues, start=1)
+        ]
+        return {
+            "candidate_issues": candidates,
+            "node_trace": [
+                *state["node_trace"],
+                NodeTrace(
+                    node="legal_reasoner",
+                    status="success",
+                    duration_ms=elapsed_ms(started_at),
+                    summary=f"candidate_count={len(candidates)}",
+                ),
+            ],
+        }
+
+
+def _build_reasoner_prompt(state: AgentState) -> str:
+    plan = state["plan"]
+    assert plan is not None
+    evidence_text = "\n\n".join(
+        _format_evidence(entry.evidence_id, entry.evidence.page, entry.evidence.quote)
+        for entry in state["evidence_pool"]
+    )
+    schema = ModelCandidateAnalysis.model_json_schema()
+    return (
+        "你是合同证据约束下的风险候选生成器，不是最终报告生成器。\n"
+        "只能依据下方当前合同 Evidence 分析合同风险，不得使用模型记忆中的法律条文、法条编号、"
+        "司法解释、案例或监管规则作为已验证依据，也不得伪造法律 Citation。\n"
+        "每个候选只能通过 evidence_ids 引用存在的 E 编号。不得输出 candidate_id、user_id、"
+        "document_id、filename、page、quote 或其他证据元数据。\n"
+        "如果证据不能支持合同事实，不要生成该候选。只返回 JSON 对象。\n"
+        f"用户任务：{state['question']}\n"
+        f"审查维度：{[item.value for item in plan.review_scope]}\n"
+        f"已声明假设：{plan.assumptions}\n"
+        f"Skill 规则：{state['skill_profile'].reasoner_instructions}\n"
+        f"合同 Evidence：\n{evidence_text}\n"
+        "输出必须符合以下 JSON Schema：\n"
+        f"{json.dumps(schema, ensure_ascii=False)}"
+    )
+
+
+def _format_evidence(evidence_id: str, page: int | None, quote: str) -> str:
+    page_label = f"Page {page}" if page is not None else "Page unavailable"
+    return f"{evidence_id}\n[{page_label}]\n{quote}"
