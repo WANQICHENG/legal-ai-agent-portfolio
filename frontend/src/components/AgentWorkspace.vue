@@ -1,0 +1,159 @@
+<script setup lang="ts">
+import axios from 'axios'
+import { ref } from 'vue'
+
+import { askDocumentAgent } from '@/api/agent'
+import type { ContractEvidence, LegalRiskReport } from '@/types/api'
+import LegalRiskReportPanel from '@/components/LegalRiskReportPanel.vue'
+
+const props = defineProps<{
+  databaseDocumentId: number
+  selectedEvidenceKey: string | null
+  evidenceActionMessage: (evidence: ContractEvidence) => string
+}>()
+
+const emit = defineEmits<{
+  viewSource: [evidence: ContractEvidence]
+}>()
+
+const question = ref('')
+const submitting = ref(false)
+const error = ref('')
+const latestReport = ref<LegalRiskReport | null>(null)
+
+function safeErrorMessage(cause: unknown): string {
+  if (!axios.isAxiosError(cause)) return '请求失败，请稍后重试。'
+  if (cause.response?.status === 401) return '登录状态已失效，请重新登录。'
+  if (cause.code === 'ECONNABORTED' || cause.code === 'ETIMEDOUT') {
+    return '分析时间较长，请稍后重试。'
+  }
+  if (cause.response?.status === 502) return 'Agent 服务暂时不可用，请稍后重试。'
+  if (cause.response?.status === 404) return '当前合同不可用或无权访问。'
+  return '请求失败，请稍后重试。'
+}
+
+async function submit() {
+  const normalizedQuestion = question.value.trim()
+  if (!normalizedQuestion) {
+    error.value = '请输入需要分析的问题。'
+    return
+  }
+  if (normalizedQuestion.length > 8000) {
+    error.value = '问题不能超过 8000 个字符。'
+    return
+  }
+
+  submitting.value = true
+  error.value = ''
+  latestReport.value = null
+  try {
+    const response = await askDocumentAgent(
+      props.databaseDocumentId,
+      normalizedQuestion,
+    )
+    latestReport.value = response.analysis
+  } catch (cause: unknown) {
+    error.value = safeErrorMessage(cause)
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="agent-workspace" aria-label="合同 Agent">
+    <el-card shadow="never" class="content-card agent-composer-card">
+      <div class="agent-heading">
+        <div>
+          <p class="section-kicker">CONTRACT AGENT</p>
+          <h2>合同 Agent</h2>
+          <p>针对当前合同进行单次、证据驱动的法律风险分析。</p>
+        </div>
+        <el-tag type="info" effect="plain">单次分析</el-tag>
+      </div>
+
+      <el-input
+        v-model="question"
+        type="textarea"
+        :rows="4"
+        maxlength="8000"
+        show-word-limit
+        resize="vertical"
+        :disabled="submitting"
+        placeholder="例如：请分析付款期限、自动续期和责任上限风险"
+        @keydown.ctrl.enter.prevent="submit"
+        @keydown.meta.enter.prevent="submit"
+      />
+
+      <div class="composer-footer">
+        <span>每次提问独立处理，不使用历史对话作为模型上下文。</span>
+        <el-button
+          type="primary"
+          :loading="submitting"
+          :disabled="submitting || !question.trim()"
+          @click="submit"
+        >
+          发送
+        </el-button>
+      </div>
+    </el-card>
+
+    <el-alert
+      v-if="error"
+      class="agent-state-alert"
+      :title="error"
+      type="error"
+      :closable="true"
+      show-icon
+      @close="error = ''"
+    />
+
+    <el-card
+      v-if="submitting"
+      shadow="never"
+      class="content-card agent-loading-card"
+      aria-live="polite"
+    >
+      <span class="agent-loading-mark" aria-hidden="true">AI</span>
+      <div>
+        <h3>Agent 正在分析当前合同…</h3>
+        <p>系统正在检索合同证据并验证风险结论，请勿重复提交。</p>
+      </div>
+    </el-card>
+
+    <LegalRiskReportPanel
+      v-if="latestReport"
+      :report="latestReport"
+      :selected-evidence-key="selectedEvidenceKey"
+      :evidence-action-message="evidenceActionMessage"
+      @view-source="emit('viewSource', $event)"
+    />
+
+    <el-empty
+      v-else-if="!submitting && !error"
+      description="输入一个关于当前合同的问题开始分析"
+      :image-size="76"
+    />
+  </section>
+</template>
+
+<style scoped>
+.agent-workspace { min-width: 0; }
+.agent-composer-card { margin-bottom: 18px; }
+.agent-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.agent-heading h2 { margin: 4px 0 7px; font-size: 20px; }
+.agent-heading p { margin: 0; color: var(--text-secondary); line-height: 1.7; }
+.section-kicker { color: var(--el-color-primary) !important; font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+.composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 14px; }
+.composer-footer span { color: var(--text-tertiary); font-size: 12px; line-height: 1.6; }
+.agent-state-alert { margin: 16px 0; }
+.agent-loading-card :deep(.el-card__body) { display: flex; align-items: center; gap: 15px; }
+.agent-loading-card h3 { margin: 0 0 5px; font-size: 16px; }
+.agent-loading-card p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.agent-loading-mark { display: grid; flex: 0 0 auto; place-items: center; width: 42px; height: 42px; border-radius: 11px; color: #fff; background: var(--el-color-primary); font-size: 12px; font-weight: 800; }
+
+@media (max-width: 600px) {
+  .agent-heading, .composer-footer { align-items: stretch; flex-direction: column; }
+  .composer-footer .el-button { width: 100%; }
+}
+</style>

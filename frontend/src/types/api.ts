@@ -51,3 +51,25 @@ export interface LegalRiskIssue {
   evidence: ContractEvidence[]
   suggestion: string
 }
+
+
+export interface LegalReportSource {
+  document_id: string
+  filename: string
+  page: number | null
+  chunk_index: number
+}
+
+export interface LegalRiskReport {
+  summary: string
+  risk_level: LegalRiskLevel
+  issues: LegalRiskIssue[]
+  recommendations: string[]
+  sources: LegalReportSource[]
+}
+
+export interface AgentSkillChatResponse {
+  skill: string
+  analysis: LegalRiskReport
+  sources: LegalReportSource[]
+}

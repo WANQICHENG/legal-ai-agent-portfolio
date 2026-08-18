@@ -5,40 +5,22 @@ import { useRoute } from 'vue-router'
 
 import { listDocuments } from '@/api/documents'
 import { getTask } from '@/api/tasks'
+import AgentWorkspace from '@/components/AgentWorkspace.vue'
 import AppShell from '@/components/AppShell.vue'
+import LegalRiskReportPanel from '@/components/LegalRiskReportPanel.vue'
 import PdfPreview from '@/components/PdfPreview.vue'
 import type {
   AnalysisTask,
   ContractEvidence,
   DocumentItem,
+  LegalReportSource,
   LegalRiskIssue,
   LegalRiskLevel,
+  LegalRiskReport,
   TaskStatus,
 } from '@/types/api'
 
 type TagType = 'danger' | 'warning' | 'success' | 'info'
-
-interface ReportSource {
-  documentId: string
-  filename: string
-  page: number | null
-  chunkIndex: number
-}
-
-interface LegalRiskReport {
-  summary: string
-  riskLevel: LegalRiskLevel
-  issues: LegalRiskIssue[]
-  recommendations: string[]
-  sources: ReportSource[]
-}
-
-interface RiskPresentation {
-  label: string
-  code: string
-  tagType: TagType
-  color: string
-}
 
 interface StatusPresentation {
   label: string
@@ -58,17 +40,10 @@ const selectedEvidenceKey = ref<string | null>(null)
 const selectedEvidenceQuote = ref<string | null>(null)
 const previewTotalPages = ref(0)
 const citationNotice = ref('')
+const activeWorkspaceTab = ref<'report' | 'agent'>('report')
 let timer: number | undefined
 
 const reviewStages = ['文档解析', '法律条款检索', '风险识别', '生成审查报告']
-
-const riskPresentations: Record<LegalRiskLevel, RiskPresentation> = {
-  critical: { label: '严重风险', code: 'CRITICAL', tagType: 'danger', color: '#dc2626' },
-  high: { label: '高风险', code: 'HIGH', tagType: 'danger', color: '#e05252' },
-  medium: { label: '中风险', code: 'MEDIUM', tagType: 'warning', color: '#d97706' },
-  low: { label: '低风险', code: 'LOW', tagType: 'success', color: '#16a34a' },
-  unknown: { label: '待评估', code: 'UNKNOWN', tagType: 'info', color: '#64748b' },
-}
 
 const statusPresentations: Record<TaskStatus, StatusPresentation> = {
   PENDING: { label: '等待分析', type: 'info' },
@@ -81,18 +56,9 @@ const statusPresentation = computed<StatusPresentation>(() => (
   task.value ? statusPresentations[task.value.status] : { label: '加载中', type: 'info' }
 ))
 const report = computed<LegalRiskReport | null>(() => parseReport(task.value?.result))
-const overallRisk = computed(() => riskPresentations[report.value?.riskLevel ?? 'unknown'])
 const progressPercentage = computed(() => {
   const value = Number.parseInt(task.value?.progress ?? '0', 10)
   return Number.isNaN(value) ? 0 : Math.min(100, Math.max(0, value))
-})
-const severityDistribution = computed(() => {
-  const issues = report.value?.issues ?? []
-  return {
-    high: issues.filter((issue) => issue.severity === 'critical' || issue.severity === 'high').length,
-    medium: issues.filter((issue) => issue.severity === 'medium').length,
-    low: issues.filter((issue) => issue.severity === 'low').length,
-  }
 })
 const isPdfDocument = computed(() => currentDocument.value?.filename.toLowerCase().endsWith('.pdf') ?? false)
 
@@ -164,23 +130,28 @@ function parseRecommendations(value: unknown): string[] {
     : []
 }
 
-function parseSources(value: unknown): ReportSource[] {
+function parseSources(value: unknown): LegalReportSource[] {
   if (!Array.isArray(value)) return []
   const sources = value
     .filter(isRecord)
-    .map((source): ReportSource | null => {
+    .map((source): LegalReportSource | null => {
       const documentId = readString(source, 'document_id')
       const filename = readString(source, 'filename')
       const page = readEvidencePage(source)
       const chunkIndex = readNonNegativeInteger(source, 'chunk_index')
       if (!documentId || !filename || page === undefined || chunkIndex === null) return null
-      return { documentId, filename, page, chunkIndex }
+      return {
+        document_id: documentId,
+        filename,
+        page,
+        chunk_index: chunkIndex,
+      }
     })
-    .filter((source): source is ReportSource => source !== null)
+    .filter((source): source is LegalReportSource => source !== null)
 
   return [...new Map(
     sources.map((source) => [
-      `${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`,
+      `${source.document_id}:${source.page ?? 'none'}:${source.chunk_index}`,
       source,
     ]),
   ).values()]
@@ -194,7 +165,7 @@ function parseReport(rawResult: string | null | undefined): LegalRiskReport | nu
     const root = isRecord(parsed.analysis) ? parsed.analysis : parsed
     return {
       summary: readString(root, 'summary', '暂无合同摘要'),
-      riskLevel: normalizeRiskLevel(root.risk_level),
+      risk_level: normalizeRiskLevel(root.risk_level),
       issues: parseIssues(root.issues),
       recommendations: parseRecommendations(root.recommendations),
       sources: parseSources(root.sources),
@@ -202,15 +173,6 @@ function parseReport(rawResult: string | null | undefined): LegalRiskReport | nu
   } catch {
     return null
   }
-}
-
-function formatEvidencePage(page: number | null): string {
-  if (page === null) return '页码不可用'
-  return page < 1 ? '页码无效' : `第 ${page} 页`
-}
-
-function formatRiskNumber(index: number): string {
-  return String(index + 1).padStart(2, '0')
 }
 
 function normalizeDocumentId(value: number | string): string {
@@ -423,138 +385,33 @@ onBeforeUnmount(stopPolling)
               @close="citationNotice = ''"
             />
 
-            <el-card shadow="never" class="content-card overview-card" :style="{ '--risk-color': overallRisk.color }">
-              <div class="overview-layout">
-                <div class="overall-risk">
-                  <p class="section-kicker">总体风险</p>
-                  <div class="overall-risk-title">
-                    <span class="risk-dot" aria-hidden="true"></span>
-                    <strong>{{ overallRisk.label }}</strong>
-                    <el-tag :type="overallRisk.tagType" size="large">{{ overallRisk.code }}</el-tag>
-                  </div>
-                  <p>发现 <strong>{{ report.issues.length }}</strong> 项风险</p>
-                </div>
-                <div class="risk-distribution" aria-label="风险严重程度分布">
-                  <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
-                  <div><span class="distribution-dot medium"></span><span>中风险</span><strong>{{ severityDistribution.medium }}</strong></div>
-                  <div><span class="distribution-dot low"></span><span>低风险</span><strong>{{ severityDistribution.low }}</strong></div>
-                </div>
-              </div>
-            </el-card>
-
-            <el-card shadow="never" class="content-card report-section">
-              <template #header><div class="section-title"><span></span><h2>合同摘要</h2></div></template>
-              <p class="summary-text">{{ report.summary }}</p>
-            </el-card>
-
-            <el-card v-if="report.recommendations.length" shadow="never" class="content-card report-section">
-              <template #header><div class="section-title"><span></span><h2>总体建议</h2></div></template>
-              <ul class="recommendation-list">
-                <li v-for="(recommendation, index) in report.recommendations" :key="`${index}-${recommendation}`">
-                  <span>{{ index + 1 }}</span>
-                  <p>{{ recommendation }}</p>
-                </li>
-              </ul>
-            </el-card>
-
-            <section class="report-section">
-              <div class="section-heading">
-                <div class="section-title"><span></span><h2>风险事项</h2></div>
-                <el-tag type="info" effect="plain">共 {{ report.issues.length }} 项</el-tag>
-              </div>
-              <el-empty v-if="!report.issues.length" description="未发现明确风险事项" />
-              <div v-else class="issue-list">
-                <el-card
-                  v-for="(issue, index) in report.issues"
-                  :key="`${index}-${issue.clause}`"
-                  shadow="never"
-                  class="issue-card"
-                >
-                  <template #header>
-                    <div class="issue-header">
-                      <div class="issue-heading-copy">
-                        <span class="issue-number">风险 {{ formatRiskNumber(index) }}</span>
-                        <h3>{{ issue.clause }}</h3>
-                      </div>
-                      <el-tag :type="riskPresentations[issue.severity].tagType">
-                        {{ riskPresentations[issue.severity].label }}
-                      </el-tag>
-                    </div>
-                  </template>
-                  <div class="issue-content">
-                    <section class="report-text-block">
-                      <h4>风险说明</h4>
-                      <p>{{ issue.risk }}</p>
-                    </section>
-                    <section class="report-text-block evidence-block">
-                      <h4>证据原文</h4>
-                      <div v-if="issue.evidence.length" class="evidence-list">
-                        <article
-                          v-for="evidence in issue.evidence"
-                          :key="evidenceKey(evidence)"
-                          class="citation-item"
-                          :class="{ 'is-active': selectedEvidenceKey === evidenceKey(evidence) }"
-                        >
-                          <div class="citation-topline">
-                            <div class="citation-heading">
-                              <span aria-hidden="true">📄</span>
-                              <strong>{{ evidence.filename }}</strong>
-                              <span>· {{ formatEvidencePage(evidence.page) }}</span>
-                            </div>
-                            <div class="citation-actions">
-                              <el-tag
-                                v-if="selectedEvidenceKey === evidenceKey(evidence)"
-                                type="primary"
-                                effect="light"
-                                size="small"
-                              >
-                                正在查看
-                              </el-tag>
-                              <el-button
-                                type="primary"
-                                link
-                                :disabled="!canViewEvidence(evidence)"
-                                @click="viewEvidence(evidence)"
-                              >
-                                查看原文
-                              </el-button>
-                            </div>
-                          </div>
-                          <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
-                          <blockquote>“{{ evidence.quote }}”</blockquote>
-                          <p v-if="evidenceActionMessage(evidence)" class="citation-action-note">
-                            {{ evidenceActionMessage(evidence) }}
-                          </p>
-                        </article>
-                      </div>
-                      <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
-                    </section>
-                    <section class="report-text-block suggestion-block">
-                      <h4>修改建议</h4>
-                      <p>{{ issue.suggestion }}</p>
-                    </section>
-                  </div>
-                </el-card>
-              </div>
-            </section>
-
-            <el-card shadow="never" class="content-card report-section sources-section">
-              <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
-              <el-empty v-if="!report.sources.length" description="报告未返回来源信息" :image-size="72" />
-              <div v-else class="source-grid">
-                <div
-                  v-for="source in report.sources"
-                  :key="`${source.documentId}:${source.page ?? 'none'}:${source.chunkIndex}`"
-                  class="source-item"
-                >
-                  <span class="file-mark large" aria-hidden="true">DOC</span>
-                  <div>
-                    <strong :title="source.filename">{{ source.filename }}</strong>
-                    <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunkIndex }}</p>
-                  </div>
-                </div>
-              </div>
-            </el-card>
+            <el-tabs v-model="activeWorkspaceTab" class="workspace-tabs">
+              <el-tab-pane label="风险报告" name="report">
+                <LegalRiskReportPanel
+                  :report="report"
+                  :selected-evidence-key="selectedEvidenceKey"
+                  :evidence-action-message="evidenceActionMessage"
+                  @view-source="viewEvidence"
+                />
+              </el-tab-pane>
+              <el-tab-pane label="Agent 问答" name="agent">
+                <AgentWorkspace
+                  v-if="currentDocument"
+                  :database-document-id="currentDocument.id"
+                  :selected-evidence-key="selectedEvidenceKey"
+                  :evidence-action-message="evidenceActionMessage"
+                  @view-source="viewEvidence"
+                />
+                <el-alert
+                  v-else
+                  title="当前合同不可用"
+                  description="无法确定该任务对应的合同，暂时不能使用合同 Agent。"
+                  type="warning"
+                  :closable="false"
+                  show-icon
+                />
+              </el-tab-pane>
+            </el-tabs>
           </main>
         </div>
       </template>
