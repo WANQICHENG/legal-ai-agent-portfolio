@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from typing import Any, Protocol, get_args
 
@@ -19,10 +20,11 @@ from app.agent_core.schemas import (
     VerifiedRiskIssue,
 )
 from app.agent_core.state import AgentState
-from app.agent_core.tracing import NodeTrace, elapsed_ms, trace_started
+from app.agent_core.tracing import NodeTrace, elapsed_ms, observe_llm_node, trace_started
 from app.schemas.legal_report import RiskLevel
 
 VALID_RISK_LEVELS = set(get_args(RiskLevel))
+logger = logging.getLogger(__name__)
 
 
 class VerifierLLM(Protocol):
@@ -134,7 +136,17 @@ class SemanticVerifier:
     ) -> IssueVerification:
         prompt = _build_verifier_prompt(candidate, state)
         try:
-            raw = await self._llm_service.chat_json(prompt)
+            observation = observe_llm_node(
+                logger,
+                node="semantic_verifier",
+                run_id=state["runtime"].run_id,
+            )
+            try:
+                raw = await self._llm_service.chat_json(prompt)
+            except Exception as exc:
+                observation.failure(exc)
+                raise
+            observation.success()
             return IssueVerification.model_validate_json(raw)
         except (ValidationError, ValueError, TypeError) as exc:
             raise AgentVerificationError(

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Protocol
 
 from pydantic import ValidationError
 
 from app.agent_core.errors import AgentPlanningError
 from app.agent_core.schemas import AgentPlan, AgentRunMode, AgentRuntimeContext, AgentSkillProfile
+from app.agent_core.tracing import observe_llm_node
+
+logger = logging.getLogger(__name__)
 
 NEUTRAL_REVIEW_ASSUMPTION = "未提供审查方立场，本次采用双方中立风险视角"
 
@@ -34,7 +38,17 @@ class Planner:
 
         prompt = self._build_prompt(normalized_question, skill_profile, runtime.mode)
         try:
-            raw = await self._llm_service.chat_json(prompt)
+            observation = observe_llm_node(
+                logger,
+                node="planner",
+                run_id=runtime.run_id,
+            )
+            try:
+                raw = await self._llm_service.chat_json(prompt)
+            except Exception as exc:
+                observation.failure(exc)
+                raise
+            observation.success()
             plan = AgentPlan.model_validate_json(raw)
         except (ValidationError, ValueError, TypeError) as exc:
             raise AgentPlanningError("planner returned an invalid structured plan") from exc

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Protocol
 
 from pydantic import ValidationError
@@ -10,7 +11,9 @@ from pydantic import ValidationError
 from app.agent_core.errors import AgentReasoningError
 from app.agent_core.schemas import CandidateRiskIssue, ModelCandidateAnalysis
 from app.agent_core.state import AgentState
-from app.agent_core.tracing import NodeTrace, elapsed_ms, trace_started
+from app.agent_core.tracing import NodeTrace, elapsed_ms, observe_llm_node, trace_started
+
+logger = logging.getLogger(__name__)
 
 
 class ReasonerLLM(Protocol):
@@ -44,7 +47,17 @@ class LegalReasoner:
 
         prompt = _build_reasoner_prompt(state)
         try:
-            raw = await self._llm_service.chat_json(prompt)
+            observation = observe_llm_node(
+                logger,
+                node="legal_reasoner",
+                run_id=state["runtime"].run_id,
+            )
+            try:
+                raw = await self._llm_service.chat_json(prompt)
+            except Exception as exc:
+                observation.failure(exc)
+                raise
+            observation.success()
             model_analysis = ModelCandidateAnalysis.model_validate_json(raw)
         except (ValidationError, ValueError, TypeError) as exc:
             raise AgentReasoningError(
