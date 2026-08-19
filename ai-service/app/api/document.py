@@ -1,6 +1,7 @@
 """Internal, header-scoped document ingestion and vector search endpoints."""
 
 from functools import lru_cache
+import logging
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
@@ -15,6 +16,7 @@ from app.schemas.document import DocumentDeleteResponse, DocumentSearchRequest, 
 from app.services.document_processing_service import DocumentProcessingService
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+logger = logging.getLogger(__name__)
 
 
 @lru_cache
@@ -53,7 +55,21 @@ async def upload_document(
 
 @router.delete("/{document_id}", response_model=DocumentDeleteResponse)
 async def delete_document(document_id: str, user_id: str = Depends(get_internal_user_id), vector_store: ChromaVectorStore = Depends(get_vector_store)) -> DocumentDeleteResponse:
-    deleted_chunks = await run_in_threadpool(vector_store.delete_document, document_id, user_id)
+    try:
+        deleted_chunks = await run_in_threadpool(
+            vector_store.delete_document,
+            document_id,
+            user_id,
+        )
+    except Exception as exc:
+        logger.error(
+            "Vector document deletion failed (error_type=%s)",
+            type(exc).__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Document deletion temporarily unavailable",
+        ) from exc
     if deleted_chunks == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     return DocumentDeleteResponse(document_id=document_id, deleted_chunks=deleted_chunks)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type {
   ContractEvidence,
@@ -34,6 +34,8 @@ const riskPresentations: Record<LegalRiskLevel, RiskPresentation> = {
   unknown: { label: '待评估', code: 'UNKNOWN', tagType: 'info', color: '#64748b' },
 }
 
+const expandedEvidence = ref<Set<string>>(new Set())
+const sourcesExpanded = ref(false)
 const overallRisk = computed(() => riskPresentations[props.report.risk_level])
 const severityDistribution = computed(() => ({
   high: props.report.issues.filter(
@@ -56,6 +58,22 @@ function evidenceKey(evidence: ContractEvidence): string {
   return `${evidence.document_id}:${evidence.page ?? 'none'}:${evidence.chunk_index}:${evidence.quote}`
 }
 
+function isEvidenceExpanded(evidence: ContractEvidence): boolean {
+  return expandedEvidence.value.has(evidenceKey(evidence))
+}
+function shouldCollapseEvidence(evidence: ContractEvidence): boolean {
+  return evidence.quote.length > 120
+}
+
+
+function toggleEvidence(evidence: ContractEvidence) {
+  const next = new Set(expandedEvidence.value)
+  const key = evidenceKey(evidence)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  expandedEvidence.value = next
+}
+
 function canViewEvidence(evidence: ContractEvidence): boolean {
   return props.evidenceActionMessage(evidence) === ''
 }
@@ -70,13 +88,13 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
     >
       <div class="overview-layout">
         <div class="overall-risk">
-          <p class="section-kicker">总体风险</p>
+          <p class="section-kicker">总体风险评估</p>
           <div class="overall-risk-title">
             <span class="risk-dot" aria-hidden="true"></span>
             <strong>{{ overallRisk.label }}</strong>
-            <el-tag :type="overallRisk.tagType" size="large">{{ overallRisk.code }}</el-tag>
+            <el-tag :type="overallRisk.tagType" effect="light">{{ overallRisk.code }}</el-tag>
           </div>
-          <p>发现 <strong>{{ report.issues.length }}</strong> 项风险</p>
+          <p>共识别 <strong>{{ report.issues.length }}</strong> 项需要关注的合同风险</p>
         </div>
         <div class="risk-distribution" aria-label="风险严重程度分布">
           <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
@@ -87,7 +105,7 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
     </el-card>
 
     <el-card shadow="never" class="content-card report-section">
-      <template #header><div class="section-title"><span></span><h2>合同摘要</h2></div></template>
+      <template #header><div class="section-title"><span></span><h2>审查摘要</h2></div></template>
       <p class="summary-text">{{ report.summary }}</p>
     </el-card>
 
@@ -96,7 +114,7 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
       shadow="never"
       class="content-card report-section"
     >
-      <template #header><div class="section-title"><span></span><h2>总体建议</h2></div></template>
+      <template #header><div class="section-title"><span></span><h2>优先建议</h2></div></template>
       <ul class="recommendation-list">
         <li
           v-for="(recommendation, index) in report.recommendations"
@@ -141,7 +159,7 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
               <p>{{ issue.risk }}</p>
             </section>
             <section class="report-text-block evidence-block">
-              <h4>证据原文</h4>
+              <h4>合同证据</h4>
               <div v-if="issue.evidence.length" class="evidence-list">
                 <article
                   v-for="evidence in issue.evidence"
@@ -175,13 +193,18 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
                     </div>
                   </div>
                   <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
-                  <blockquote>“{{ evidence.quote }}”</blockquote>
-                  <p
-                    v-if="evidenceActionMessage(evidence)"
-                    class="citation-action-note"
-                  >
-                    {{ evidenceActionMessage(evidence) }}
-                  </p>
+                  <blockquote :class="{ 'is-expanded': !shouldCollapseEvidence(evidence) || isEvidenceExpanded(evidence) }">“{{ evidence.quote }}”</blockquote>
+                  <div class="citation-footer">
+                    <el-button v-if="shouldCollapseEvidence(evidence)" link class="expand-evidence" @click="toggleEvidence(evidence)">
+                      {{ isEvidenceExpanded(evidence) ? '收起证据' : '展开证据' }}
+                    </el-button>
+                    <span
+                      v-if="evidenceActionMessage(evidence)"
+                      class="citation-action-note"
+                    >
+                      {{ evidenceActionMessage(evidence) }}
+                    </span>
+                  </div>
                 </article>
               </div>
               <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
@@ -195,20 +218,21 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
       </div>
     </section>
 
-    <el-card shadow="never" class="content-card report-section sources-section">
-      <template #header><div class="section-title"><span></span><h2>分析依据</h2></div></template>
-      <el-empty
-        v-if="!report.sources.length"
-        description="报告未返回来源信息"
-        :image-size="72"
-      />
-      <div v-else class="source-grid">
+    <el-card v-if="report.sources.length" shadow="never" class="content-card report-section sources-section">
+      <button class="sources-toggle" type="button" @click="sourcesExpanded = !sourcesExpanded">
+        <span>
+          <strong>报告引用来源</strong>
+          <small>共 {{ report.sources.length }} 条已绑定来源</small>
+        </span>
+        <span aria-hidden="true">{{ sourcesExpanded ? '−' : '+' }}</span>
+      </button>
+      <div v-show="sourcesExpanded" class="source-grid">
         <div
           v-for="source in report.sources"
           :key="`${source.document_id}:${source.page ?? 'none'}:${source.chunk_index}`"
           class="source-item"
         >
-          <span class="file-mark large" aria-hidden="true">DOC</span>
+          <span class="file-mark large" aria-hidden="true">来源</span>
           <div>
             <strong :title="source.filename">{{ source.filename }}</strong>
             <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunk_index }}</p>
@@ -221,8 +245,8 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
 
 <style scoped>
 .overview-card { border-top: 3px solid var(--risk-color); }
-.overview-layout { display: grid; grid-template-columns: 1fr; align-items: center; gap: 24px; }
-.section-kicker { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
+.overview-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .9fr); align-items: center; gap: 24px; }
+.section-kicker { margin: 0; color: var(--text-secondary); font-size: 11px; font-weight: 750; letter-spacing: .08em; }
 .overall-risk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
 .overall-risk-title > strong { font-size: 26px; }
 .overall-risk > p:last-child { margin: 0; color: var(--text-secondary); }
@@ -266,8 +290,12 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
 .citation-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; }
 .citation-actions .el-button { margin-left: 0; }
 .citation-location { margin: 5px 0 9px !important; color: var(--text-tertiary); font-size: 12px; }
-.citation-item blockquote { margin: 0; color: #334155; font-size: 14px; line-height: 1.85; white-space: pre-line; overflow-wrap: anywhere; }
-.citation-action-note { margin-top: 9px !important; color: var(--text-tertiary); font-size: 12px; }
+.citation-item blockquote { display: -webkit-box; margin: 0; overflow: hidden; color: #334155; font-size: 14px; line-height: 1.85; white-space: pre-line; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.citation-item blockquote.is-expanded { display: block; overflow: visible; }
+.citation-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.expand-evidence { padding: 0; font-size: 12px; }
+.citation-action-note { color: var(--text-tertiary); font-size: 12px; }
+.sources-section :deep(.el-card__body) { padding: 0; }
 .empty-evidence { color: var(--text-tertiary); font-size: 13px; }
 .suggestion-block { padding: 16px; border: 1px solid #d9e8fb; border-radius: var(--radius-sm); background: #f3f8ff; }
 .suggestion-block h4 { color: #2563a8; }
@@ -276,10 +304,15 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
 .source-item > div { min-width: 0; }
 .source-item strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .source-item p { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+.sources-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border: 0; color: var(--text-primary); background: transparent; cursor: pointer; text-align: left; }
+.sources-toggle > span:first-child { display: grid; gap: 3px; }
+.sources-toggle small { color: var(--text-tertiary); font-weight: 400; }
+.source-grid { padding: 0 20px 18px; }
 
 @media (max-width: 767px) {
   .risk-distribution { grid-template-columns: 1fr; }
   .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }
+  .overview-layout { grid-template-columns: 1fr; }
   .risk-distribution > div + div { border-top: 1px solid var(--border-color); border-left: 0; }
   .risk-distribution strong { grid-column: 3; }
   .issue-header { align-items: flex-start; }

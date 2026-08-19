@@ -22,3 +22,7 @@ export async function uploadDocument(file: File, skill: string): Promise<UploadT
   const response = await http.post<ApiResponse<UploadTask>>('/documents/upload', form)
   return response.data.data
 }
+
+export async function deleteDocument(documentId: number): Promise<void> {
+  await http.delete<ApiResponse<null>>(`/documents/${documentId}`)
+}

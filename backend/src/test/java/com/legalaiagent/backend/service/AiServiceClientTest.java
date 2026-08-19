@@ -90,6 +90,25 @@ class AiServiceClientTest {
     }
 
     @Test
+    void deleteDocumentUsesScopedPathAndInternalIdentityHeaders() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        AiServiceClient client = new AiServiceClient(
+                builder,
+                "http://localhost:8000",
+                "internal-test-token");
+        server.expect(once(), requestTo("http://localhost:8000/documents/vector-document-17"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(header(AiServiceClient.SERVICE_TOKEN_HEADER, "internal-test-token"))
+                .andExpect(header(AiServiceClient.USER_ID_HEADER, "42"))
+                .andRespond(withSuccess());
+
+        client.deleteDocument(42L, "vector-document-17");
+
+        server.verify();
+    }
+
+    @Test
     void userIdIsMandatoryForInternalCalls() {
         AiServiceClient client = new AiServiceClient(
                 RestClient.builder(),

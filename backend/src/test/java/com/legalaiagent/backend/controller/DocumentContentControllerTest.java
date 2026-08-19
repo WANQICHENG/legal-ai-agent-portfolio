@@ -3,6 +3,7 @@ package com.legalaiagent.backend.controller;
 import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.exception.GlobalExceptionHandler;
 import com.legalaiagent.backend.service.AnalysisTaskService;
+import com.legalaiagent.backend.service.AiServiceClient;
 import com.legalaiagent.backend.service.CurrentUserService;
 import com.legalaiagent.backend.service.DocumentService;
 import com.legalaiagent.backend.storage.LocalDocumentStorage;
@@ -17,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.RestClientException;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,6 +45,8 @@ class DocumentContentControllerTest {
     @Mock
     private AnalysisTaskService analysisTaskService;
     @Mock
+    private AiServiceClient aiServiceClient;
+    @Mock
     private Authentication authentication;
 
     private LocalDocumentStorage documentStorage;
@@ -55,6 +59,7 @@ class DocumentContentControllerTest {
                 documentService,
                 currentUserService,
                 analysisTaskService,
+                aiServiceClient,
                 documentStorage);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -147,8 +152,42 @@ class DocumentContentControllerTest {
         mockMvc.perform(delete("/api/documents/17").principal(authentication))
                 .andExpect(status().isOk());
 
-        verify(documentService).delete(17L, 100L);
+        var deletionOrder = inOrder(aiServiceClient, analysisTaskService, documentService);
+        deletionOrder.verify(aiServiceClient).deleteDocument(100L, "vector-17");
+        deletionOrder.verify(analysisTaskService).deleteForDocument(100L, 17L);
+        deletionOrder.verify(documentService).delete(17L, 100L);
         assert !Files.exists(tempDirectory.resolve(storageKey));
+    }
+
+    @Test
+    void anotherUserCannotDeleteDocument() throws Exception {
+        when(currentUserService.requireUserId(authentication)).thenReturn(200L);
+        when(documentService.findOwned(17L, 200L)).thenReturn(null);
+
+        mockMvc.perform(delete("/api/documents/17").principal(authentication))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Document not found"));
+
+        verify(documentService).findOwned(17L, 200L);
+        verifyNoMoreInteractions(documentService);
+        verifyNoInteractions(analysisTaskService, aiServiceClient);
+    }
+
+    @Test
+    void vectorCleanupFailureDoesNotPartiallyDeleteDatabaseRecords() throws Exception {
+        DocumentEntity document = document(17L, 100L, null);
+        when(currentUserService.requireUserId(authentication)).thenReturn(100L);
+        when(documentService.findOwned(17L, 100L)).thenReturn(document);
+        doThrow(new RestClientException("unavailable"))
+                .when(aiServiceClient).deleteDocument(100L, "vector-17");
+
+        mockMvc.perform(delete("/api/documents/17").principal(authentication))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("Document deletion temporarily unavailable"));
+
+        verify(aiServiceClient).deleteDocument(100L, "vector-17");
+        verify(documentService, never()).delete(anyLong(), anyLong());
+        verifyNoInteractions(analysisTaskService);
     }
 
     private static DocumentEntity document(Long id, Long userId, String storageKey) {
@@ -157,6 +196,7 @@ class DocumentContentControllerTest {
         document.setUserId(userId);
         document.setFilename("citation_v1_gold_contract.pdf");
         document.setStorageKey(storageKey);
+        document.setDocumentId("vector-17");
         return document;
     }
 }

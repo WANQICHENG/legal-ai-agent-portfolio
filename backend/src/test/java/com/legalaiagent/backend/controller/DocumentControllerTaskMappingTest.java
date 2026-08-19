@@ -4,6 +4,7 @@ import com.legalaiagent.backend.common.ApiResponse;
 import com.legalaiagent.backend.dto.DocumentResponse;
 import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.service.AnalysisTaskService;
+import com.legalaiagent.backend.service.AiServiceClient;
 import com.legalaiagent.backend.service.CurrentUserService;
 import com.legalaiagent.backend.service.DocumentService;
 import com.legalaiagent.backend.storage.DocumentStorage;
@@ -34,6 +35,9 @@ class DocumentControllerTaskMappingTest {
 
     @Mock
     private DocumentStorage documentStorage;
+    @Mock
+    private AiServiceClient aiServiceClient;
+
 
     @Mock
     private Authentication authentication;

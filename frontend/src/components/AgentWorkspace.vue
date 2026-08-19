@@ -20,6 +20,15 @@ const question = ref('')
 const submitting = ref(false)
 const error = ref('')
 const latestReport = ref<LegalRiskReport | null>(null)
+const quickQuestions = [
+  '分析付款期限与付款条件',
+  '检查自动续期和终止机制',
+  '识别违约责任与责任上限风险',
+]
+
+function fillQuestion(value: string) {
+  question.value = value
+}
 
 function safeErrorMessage(cause: unknown): string {
   if (!axios.isAxiosError(cause)) return '请求失败，请稍后重试。'
@@ -65,11 +74,22 @@ async function submit() {
     <el-card shadow="never" class="content-card agent-composer-card">
       <div class="agent-heading">
         <div>
-          <p class="section-kicker">CONTRACT AGENT</p>
+          <p class="section-kicker">合同智能助手</p>
           <h2>合同 Agent</h2>
           <p>针对当前合同进行单次、证据驱动的法律风险分析。</p>
         </div>
         <el-tag type="info" effect="plain">单次分析</el-tag>
+      </div>
+
+      <div class="quick-questions" aria-label="常用问题">
+        <span>快速提问</span>
+        <el-button
+          v-for="item in quickQuestions"
+          :key="item"
+          plain
+          :disabled="submitting"
+          @click="fillQuestion(item)"
+        >{{ item }}</el-button>
       </div>
 
       <el-input
@@ -86,7 +106,7 @@ async function submit() {
       />
 
       <div class="composer-footer">
-        <span>每次提问独立处理，不使用历史对话作为模型上下文。</span>
+        <span>Ctrl / ⌘ + Enter 发送 · 每次提问独立处理</span>
         <el-button
           type="primary"
           :loading="submitting"
@@ -115,9 +135,14 @@ async function submit() {
       aria-live="polite"
     >
       <span class="agent-loading-mark" aria-hidden="true">AI</span>
-      <div>
+      <div class="agent-loading-copy">
         <h3>Agent 正在分析当前合同…</h3>
         <p>系统正在检索合同证据并验证风险结论，请勿重复提交。</p>
+        <div class="agent-loading-steps" aria-label="分析流程">
+          <span class="is-active">检索证据</span>
+          <span>分析风险</span>
+          <span>验证引用</span>
+        </div>
       </div>
     </el-card>
 
@@ -151,6 +176,14 @@ async function submit() {
 .agent-loading-card h3 { margin: 0 0 5px; font-size: 16px; }
 .agent-loading-card p { margin: 0; color: var(--text-secondary); font-size: 13px; }
 .agent-loading-mark { display: grid; flex: 0 0 auto; place-items: center; width: 42px; height: 42px; border-radius: 11px; color: #fff; background: var(--el-color-primary); font-size: 12px; font-weight: 800; }
+
+.quick-questions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.quick-questions > span { margin-right: 2px; color: var(--text-tertiary); font-size: 12px; }
+.quick-questions .el-button { margin-left: 0; border-color: #dbe5f1; color: #42607e; background: #f8fafc; }
+.agent-loading-copy { flex: 1; min-width: 0; }
+.agent-loading-steps { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.agent-loading-steps span { padding: 4px 8px; border-radius: 999px; color: var(--text-tertiary); background: #f1f5f9; font-size: 11px; }
+.agent-loading-steps span.is-active { color: #245ea8; background: #eaf2fc; }
 
 @media (max-width: 600px) {
   .agent-heading, .composer-footer { align-items: stretch; flex-direction: column; }

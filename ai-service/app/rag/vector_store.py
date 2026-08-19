@@ -30,6 +30,10 @@ class ScoredDocument:
     score: float
 
 
+class VectorDeletionError(RuntimeError):
+    """Raised when Chroma still contains scoped chunks after deletion."""
+
+
 class ChromaVectorStore:
     def __init__(self, persist_path: str, embeddings: Embeddings, collection_name: str = DEFAULT_COLLECTION_NAME) -> None:
         path = Path(persist_path).expanduser()
@@ -137,6 +141,11 @@ class ChromaVectorStore:
         if not ids:
             return 0
         self._collection.delete(ids=ids)
+        remaining_ids = self._collection.get(where=where, include=[]).get("ids") or []
+        if remaining_ids:
+            raise VectorDeletionError(
+                "Scoped vector chunks remain after document deletion"
+            )
         return len(ids)
 
     def similarity_search(

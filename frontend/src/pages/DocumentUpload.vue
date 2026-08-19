@@ -60,7 +60,7 @@ async function submit() {
   <AppShell>
     <div class="page-heading upload-heading">
       <div>
-        <p class="eyebrow">NEW REVIEW</p>
+        <p class="eyebrow">新建审查</p>
         <h1>上传合同</h1>
         <p>上传 PDF 或 TXT 合同，系统将自动进行法律风险审查。</p>
       </div>
@@ -141,7 +141,7 @@ async function submit() {
       </el-card>
 
       <aside class="upload-guide" aria-label="审查流程说明">
-        <p class="eyebrow">HOW IT WORKS</p>
+        <p class="eyebrow">审查流程</p>
         <h2>审查流程</h2>
         <ol>
           <li><span>1</span><div><strong>上传合同</strong><p>选择文本型 PDF 或 TXT 文件</p></div></li>

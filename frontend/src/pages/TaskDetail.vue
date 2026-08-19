@@ -301,16 +301,32 @@ onBeforeUnmount(stopPolling)
 <template>
   <AppShell>
     <div class="report-page" v-loading="loading && !task">
-      <div class="report-heading">
-        <div>
-          <el-button class="back-link" link @click="$router.push('/dashboard')">← 返回合同列表</el-button>
-          <h1>合同风险报告</h1>
-          <span class="task-number">任务编号 #{{ id }}</span>
+      <header class="report-heading">
+        <el-button class="back-link" plain @click="$router.push('/dashboard')">← 返回合同工作台</el-button>
+        <div class="task-context-main">
+          <div class="task-context-copy">
+            <div class="report-title-row">
+              <span class="report-icon" aria-hidden="true">审</span>
+              <div>
+                <p class="report-kicker">合同审查报告</p>
+                <h1>合同风险报告</h1>
+              </div>
+            </div>
+            <p v-if="currentDocument" class="report-document-name" :title="currentDocument.filename">
+              {{ currentDocument.filename }}
+            </p>
+            <p v-else class="report-document-name">正在加载合同信息</p>
+            <div class="task-meta">
+              <span>记录 #{{ id }}</span>
+              <span>{{ isPdfDocument ? 'PDF' : '合同文件' }}</span>
+              <span>合同审查</span>
+            </div>
+          </div>
+          <el-tag v-if="task" class="task-status" :type="statusPresentation.type" effect="light" size="large">
+            {{ statusPresentation.label }}
+          </el-tag>
         </div>
-        <el-tag v-if="task" :type="statusPresentation.type" effect="light" size="large">
-          {{ statusPresentation.label }}
-        </el-tag>
-      </div>
+      </header>
 
       <template v-if="task?.status === 'PENDING' || task?.status === 'PROCESSING'">
         <el-card shadow="never" class="content-card processing-card">
@@ -430,11 +446,21 @@ onBeforeUnmount(stopPolling)
 
 <style scoped>
 .report-page { min-height: 320px; }
-.report-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.report-heading h1 { margin: 8px 0 4px; }
-.back-link { padding: 0; color: var(--text-secondary); }
-.back-link:hover { color: var(--el-color-primary); }
-.task-number { color: var(--text-tertiary); font-size: 13px; }
+.report-heading { display: grid; gap: 11px; margin-bottom: 22px; }
+.back-link { justify-self: start; color: var(--text-secondary); background: rgba(255, 255, 255, .75); }
+.back-link:hover { color: var(--el-color-primary); border-color: #b9cde6; }
+.task-context-main { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 20px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface); box-shadow: 0 4px 14px rgba(23, 32, 51, .035); }
+.task-context-copy { min-width: 0; }
+.report-title-row { display: flex; align-items: center; gap: 12px; }
+.report-icon { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; border-radius: 9px; color: #245ea8; background: #edf3fa; font-weight: 750; }
+.report-kicker { margin: 0 0 2px; color: var(--text-secondary); font-size: 11px; font-weight: 650; }
+.report-heading h1 { margin: 0; font-size: 22px; }
+.report-document-name { max-width: 680px; margin: 11px 0 8px; overflow: hidden; color: var(--text-regular); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.task-meta span { padding: 3px 8px; border: 1px solid #e1e7ef; border-radius: 999px; color: var(--text-tertiary); background: #fafbfd; font-size: 11px; }
+.task-status { flex: 0 0 auto; }
+.workspace-tabs :deep(.el-tabs__header) { margin-bottom: 18px; padding: 0 4px; border-bottom: 1px solid var(--border-color); }
+.workspace-tabs :deep(.el-tabs__item) { height: 44px; font-weight: 650; }
 .success-layout { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); align-items: start; gap: 24px; }
 .pdf-column, .report-column { min-width: 0; }
 .pdf-column { position: sticky; top: 82px; }
@@ -522,7 +548,8 @@ onBeforeUnmount(stopPolling)
 }
 
 @media (max-width: 767px) {
-  .report-heading { align-items: flex-start; }
+  .task-context-main { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .task-status { align-self: flex-start; }
   .risk-distribution { grid-template-columns: 1fr; }
   .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }
   .risk-distribution > div + div { border-top: 1px solid var(--border-color); border-left: 0; }

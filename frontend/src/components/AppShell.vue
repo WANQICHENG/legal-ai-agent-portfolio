@@ -22,7 +22,7 @@ function logout() {
           <span class="brand-mark">L</span>
           <span class="brand-copy">
             <strong>Legal AI Agent</strong>
-            <small>Contract Intelligence</small>
+            <small>智能合同审查</small>
           </span>
         </router-link>
 

@@ -4,6 +4,7 @@ import com.legalaiagent.backend.config.SecurityConfig;
 import com.legalaiagent.backend.controller.DocumentController;
 import com.legalaiagent.backend.exception.GlobalExceptionHandler;
 import com.legalaiagent.backend.service.AnalysisTaskService;
+import com.legalaiagent.backend.service.AiServiceClient;
 import com.legalaiagent.backend.service.CurrentUserService;
 import com.legalaiagent.backend.service.DocumentService;
 import com.legalaiagent.backend.storage.DocumentStorage;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +44,8 @@ class DocumentContentSecurityTest {
     private AnalysisTaskService analysisTaskService;
     @MockitoBean
     private DocumentStorage documentStorage;
+    @MockitoBean
+    private AiServiceClient aiServiceClient;
 
     @Test
     void contentEndpointRejectsMissingJwt() throws Exception {
@@ -49,6 +53,14 @@ class DocumentContentSecurityTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Unauthorized"));
     }
+
+    @Test
+    void deleteEndpointRejectsMissingJwt() throws Exception {
+        mockMvc.perform(delete("/api/documents/17"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Unauthorized"));
+    }
+
 
     @Test
     void validJwtReachesOwnershipLookup() throws Exception {

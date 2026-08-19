@@ -12,6 +12,8 @@ public interface AnalysisTaskService {
 
     Map<Long, Long> findLatestTaskIds(Long userId, Collection<Long> documentIds);
 
+    int deleteForDocument(Long userId, Long documentId);
+
     void markProcessing(Long id, Long userId);
 
     void markSuccess(Long id, Long userId, String result);

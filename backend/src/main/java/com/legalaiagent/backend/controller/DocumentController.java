@@ -6,6 +6,7 @@ import com.legalaiagent.backend.dto.DocumentResponse;
 import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.exception.BusinessException;
 import com.legalaiagent.backend.service.AnalysisTaskService;
+import com.legalaiagent.backend.service.AiServiceClient;
 import com.legalaiagent.backend.service.CurrentUserService;
 import com.legalaiagent.backend.service.DocumentService;
 import com.legalaiagent.backend.storage.DocumentStorage;
@@ -21,6 +22,9 @@ import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.util.StringUtils;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +45,7 @@ public class DocumentController {
     private final DocumentService documentService;
     private final CurrentUserService currentUserService;
     private final AnalysisTaskService analysisTaskService;
+    private final AiServiceClient aiServiceClient;
     private final DocumentStorage documentStorage;
 
     @PostMapping
@@ -100,18 +105,36 @@ public class DocumentController {
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public ApiResponse<Void> delete(@PathVariable Long id, Authentication authentication) {
         Long userId = currentUserService.requireUserId(authentication);
         DocumentEntity document = documentService.findOwned(id, userId);
-        if (document == null || !documentService.delete(id, userId)) {
+        if (document == null) {
             throw new BusinessException(404, "Document not found");
         }
+
+        if (StringUtils.hasText(document.getDocumentId())) {
+            try {
+                aiServiceClient.deleteDocument(userId, document.getDocumentId());
+            } catch (HttpClientErrorException.NotFound ignored) {
+                log.info("Vector document already absent (documentId={})", id);
+            } catch (RestClientException exception) {
+                log.warn("Vector document cleanup failed (documentId={})", id);
+                throw new BusinessException(503, "Document deletion temporarily unavailable");
+            }
+        }
+
+        analysisTaskService.deleteForDocument(userId, id);
+        if (!documentService.delete(id, userId)) {
+            throw new BusinessException(404, "Document not found");
+        }
+
         if (StringUtils.hasText(document.getStorageKey())) {
             try {
                 documentStorage.delete(document.getStorageKey());
             } catch (DocumentStorageException exception) {
                 log.warn(
-                        "Document row deleted but original file cleanup failed (documentId={})",
+                        "Original file cleanup failed after document deletion (documentId={})",
                         id);
             }
         }
