@@ -1,0 +1,16 @@
+{
+  "case_id": "renewal-risk-001",
+  "contract_file": "sample-commercial-contract.pdf",
+  "question": "请定位并分析合同自动续约风险",
+  "expected": {
+    "risk_categories": [
+      "renewal"
+    ],
+    "expected_pages": [
+      3
+    ],
+    "required_keywords": [
+      "自动续约"
+    ]
+  }
+}

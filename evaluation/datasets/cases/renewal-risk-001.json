@@ -1,0 +1,19 @@
+{
+  "case_id": "renewal-risk-001",
+  "category": "renewal",
+  "description": "验证自动续期、续约和通知期限风险识别。",
+  "contract": {
+    "filename": "pending-authorized-commercial-contract.pdf",
+    "document_id": null,
+    "vector_document_id": null
+  },
+  "question": "请分析合同自动续期条款风险。",
+  "expected": {
+    "risk_keywords": ["自动续期", "续约", "通知期限"],
+    "risk_level": "medium",
+    "expected_pages": [],
+    "expected_evidence_keywords": ["自动续期", "续约", "通知期限"],
+    "expected_sections": ["合同期限与续约条款"]
+  },
+  "notes": "N2.1 sample only；尚未绑定授权测试合同，页码需在绑定后人工核验。"
+}

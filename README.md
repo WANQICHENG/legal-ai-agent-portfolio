@@ -153,10 +153,27 @@ npm run dev
 
 浏览器只访问 Frontend，并通过 Spring Boot 调用业务接口；不要让浏览器直接访问 DeepSeek、ChromaDB 或内部 AI Service。
 
+## Evaluation
+
+项目包含独立的 Phase N1 黑盒评测框架：
+
+- 使用简单 JSON 维护人工 Gold Cases。
+- 通过现有 Agent API 获取结构化报告，不复制 Agent 业务逻辑。
+- 自动计算 Risk Detection Score。
+- 自动检查 Evidence Citation 的页码、quote 和 document ID。
+- 自动检查风险报告结构完整性。
+- 生成可版本比较的 JSON 报告。
+
+示例 Case 均位于 `evaluation/examples/` 并明确标注 sample only；单元测试使用 Mock Agent response，不调用真实 DeepSeek。详细说明参见 [evaluation/README.md](./evaluation/README.md)。
+
+Phase N2.1 提供付款、自动续期、违约责任、验收和解除终止五类 sample-only Case；它们不绑定真实合同。Phase N2.2 提供通过现有 Spring Boot JWT Agent 代理运行固定授权合同的能力，Runner 不自动发现合同，缺少 `EVALUATION_JWT_TOKEN` 时安全失败。
+
+Current Evaluation Dataset 已进入 Phase N2.3：Contract Registry 登记首个经过验证的 Real Gold Contract `citation_v1_gold_contract.pdf`，并提供付款、自动续期、违约责任三个真实 Gold Case。确定性评分除 Risk/Citation/Structure 外，增加 Evidence Page Match 与 Evidence Keyword Match；测试仍全部使用 Mock response，不调用真实 Agent 或 DeepSeek。
+
 ## Phase Next
 
 - 完善 Evaluation 体系与可重复基准。
-- 增强 Agent Reliability，包括传输重试、超时预算、失败恢复和运行诊断。
+- Phase N3：增强 Agent Reliability，包括传输重试、超时预算、失败恢复和运行诊断。
 - 建设权威、可核验、可追踪时效的中国法律知识 RAG。
 - 扩展和评估 Legal Skill Layer。
 - 支持结构化报告导出。

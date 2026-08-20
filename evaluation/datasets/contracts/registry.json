@@ -1,0 +1,20 @@
+[
+  {
+    "contract_id": "",
+    "filename": "",
+    "document_id": null,
+    "status": "active",
+    "description": "Unbound registry template only; no contract or production data is attached."
+  },
+  {
+    "contract_id": "citation-v1-gold-contract",
+    "contract_name": "Citation v1 Gold Contract",
+    "filename": "citation_v1_gold_contract.pdf",
+    "document_id": "18",
+    "vector_document_id": "a48e95df-8db3-458c-a2eb-87b6458f0801",
+    "user_id": "1",
+    "status": "active",
+    "validation_status": "validated",
+    "description": "Validated MVP demo contract authorized for the first real Gold benchmark."
+  }
+]

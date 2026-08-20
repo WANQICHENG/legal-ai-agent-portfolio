@@ -1,0 +1,19 @@
+{
+  "case_id": "acceptance-risk-001",
+  "category": "acceptance",
+  "description": "验证验收、交付和确认机制风险识别。",
+  "contract": {
+    "filename": "pending-authorized-commercial-contract.pdf",
+    "document_id": null,
+    "vector_document_id": null
+  },
+  "question": "请分析合同验收条款风险。",
+  "expected": {
+    "risk_keywords": ["验收", "交付", "确认"],
+    "risk_level": "medium",
+    "expected_pages": [],
+    "expected_evidence_keywords": ["验收", "交付", "确认"],
+    "expected_sections": ["交付与验收条款"]
+  },
+  "notes": "N2.1 sample only；尚未绑定授权测试合同，页码需在绑定后人工核验。"
+}

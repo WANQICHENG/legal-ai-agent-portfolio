@@ -1,0 +1,19 @@
+{
+  "case_id": "termination-risk-001",
+  "category": "termination",
+  "description": "验证合同解除、终止和提前解除风险识别。",
+  "contract": {
+    "filename": "pending-authorized-commercial-contract.pdf",
+    "document_id": null,
+    "vector_document_id": null
+  },
+  "question": "请分析合同解除条款风险。",
+  "expected": {
+    "risk_keywords": ["解除", "终止", "提前解除"],
+    "risk_level": "high",
+    "expected_pages": [],
+    "expected_evidence_keywords": ["解除", "终止", "提前解除"],
+    "expected_sections": ["合同解除与终止条款"]
+  },
+  "notes": "N2.1 sample only；尚未绑定授权测试合同，页码需在绑定后人工核验。"
+}

@@ -1,0 +1,21 @@
+{
+  "case_id": "payment-risk-gold-001",
+  "category": "付款",
+  "description": "真实 Demo 合同付款期限风险 Gold Case。",
+  "contract": {
+    "filename": "citation_v1_gold_contract.pdf",
+    "document_id": "18",
+    "vector_document_id": "a48e95df-8db3-458c-a2eb-87b6458f0801"
+  },
+  "question": "请分析这份合同的付款期限风险",
+  "expected": {
+    "risk_keywords": ["付款", "付款期限"],
+    "risk_level": "medium",
+    "expected_pages": [2],
+    "expected_evidence_keywords": ["付款", "九十日"],
+    "expected_sections": ["付款条款"],
+    "expected_keywords": ["付款", "九十日"],
+    "expected_risk_categories": ["付款"]
+  },
+  "notes": "已验证 Demo 合同 Gold annotation；页码和关键词用于确定性评测。"
+}

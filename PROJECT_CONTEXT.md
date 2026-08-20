@@ -141,6 +141,40 @@ flowchart TD
 
 验证结果包括 Agent Core v2 和 DeepSeek 真实调用成功、Evidence Binding 保留真实来源、Citation 跳转和高亮成功、同用户多合同保持 document scope 隔离，以及删除流程未影响其他合同且没有残留 scoped chunks。
 
+## Current Evaluation Status
+
+已完成 Phase N1 基础能力：
+
+- Evaluation Framework：独立调用现有 Agent HTTP API，不改变生产执行路径。
+- Case Schema：使用简单 JSON 描述问题、风险分类、期望页码和必需关键词。
+- Metric Definition：确定性的 Risk Detection、Citation 和 Structure 三项 `0/1` 指标。
+- Report Generation：聚合 Case 结果并生成 JSON 报告。
+- Mock Testing：测试不调用真实 DeepSeek，也不依赖生产合同数据。
+
+N1 是面向基础回归和作品展示的黑盒评测层。更完整的 Gold Evidence、法律质量评审、运行方差和可靠性指标仍按后续路线演进。
+
+Phase N2.1 Dataset 状态：
+
+- 已定义统一 Gold Case JSON Schema。
+- 已建立付款、自动续期、违约责任、验收和解除终止五类 sample-only Case。
+- 已建立 Contract Registry 和人工绑定生命周期；未绑定模板的合同 ID 保持 `null`。
+- Dataset 校验测试为自动 Runner 提供稳定数据基础。
+
+Phase N2.2 Real Agent Evaluation 状态：
+
+- Runner 通过现有 Backend JWT Agent 代理观察生产输出，不复制 Agent 调用逻辑。
+- 仅允许 `citation_v1_gold_contract.pdf`、Database Document 18、指定 Vector Document 和 User 1。
+- JWT 仅从 `EVALUATION_JWT_TOKEN` 读取，缺失或越界时在请求前安全失败。
+- 报告包含 run ID、时间、固定合同、Case 得分和通过/失败汇总。
+
+Phase N2.3 Real Gold Dataset 状态：
+
+- Registry 已登记首个经过真实 Demo 验证的 Gold Contract：`citation_v1_gold_contract.pdf`。
+- 已建立付款、自动续期、违约责任三个 Real Gold Case，期望页分别为 2、3、4。
+- Schema 以可选字段兼容旧 Case，并支持 `expected_keywords` 与 `expected_risk_categories`。
+- 已增加严格确定性的 Evidence Page Match 与 Evidence Keyword Match，不使用 LLM Judge、Embedding 或模糊匹配。
+- 生产 Agent、Prompt、Retriever、模型配置和 Feature Flag 均未改变。
+
 ## Future Development Roadmap
 
 ### 1. Evaluation
@@ -149,7 +183,7 @@ flowchart TD
 - 建立 Legacy 与 Agent Core v2 同口径基准。
 - 增加重复运行方差和回归门禁。
 
-### 2. Reliability
+### 2. Reliability（Phase N3）
 
 - 增强 bounded transport retry、超时和请求预算。
 - 完善失败恢复、任务重试、幂等和运行监控。
