@@ -10,10 +10,14 @@ from app.agent_core.schemas import (
     AgentSkillProfile,
     CandidateRiskIssue,
     EvidenceEntry,
+    LegalEvidenceEntry,
+    UnifiedEvidence,
     VerificationResult,
     VerifiedAgentResult,
+    VerifiedRiskIssue,
 )
 from app.agent_core.tracing import NodeTrace, ToolTrace
+from legal_skills.models import SkillResult
 
 
 class AgentState(TypedDict):
@@ -21,7 +25,14 @@ class AgentState(TypedDict):
     question: str
     skill_profile: AgentSkillProfile
     plan: AgentPlan | None
+    selected_skill: str | None
+    skill_result: SkillResult | None
+    skill_evaluated_issues: list[VerifiedRiskIssue]
     evidence_pool: list[EvidenceEntry]
+    contract_evidence: list[EvidenceEntry]
+    legal_evidence: list[LegalEvidenceEntry]
+    merged_evidence: list[UnifiedEvidence]
+    legal_retrieval_attempted: bool
     next_evidence_seq: int
     retry_count: int
     retry_queries: list[str]
@@ -48,7 +59,14 @@ def create_agent_state(
         question=normalized_question,
         skill_profile=skill_profile,
         plan=None,
+        selected_skill=None,
+        skill_result=None,
+        skill_evaluated_issues=[],
         evidence_pool=[],
+        contract_evidence=[],
+        legal_evidence=[],
+        merged_evidence=[],
+        legal_retrieval_attempted=False,
         next_evidence_seq=1,
         retry_count=0,
         retry_queries=[],

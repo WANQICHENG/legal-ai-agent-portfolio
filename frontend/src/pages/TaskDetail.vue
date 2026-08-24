@@ -13,7 +13,7 @@ import type {
   AnalysisTask,
   ContractEvidence,
   DocumentItem,
-  LegalReportSource,
+  ReportSource,
   LegalRiskIssue,
   LegalRiskLevel,
   LegalRiskReport,
@@ -25,6 +25,13 @@ type TagType = 'danger' | 'warning' | 'success' | 'info'
 interface StatusPresentation {
   label: string
   type: TagType
+}
+
+type TimelineState = 'complete' | 'active' | 'pending'
+
+interface TimelineStage {
+  label: string
+  state: TimelineState
 }
 
 const props = defineProps<{ id: string }>()
@@ -43,19 +50,28 @@ const citationNotice = ref('')
 const activeWorkspaceTab = ref<'report' | 'agent'>('report')
 let timer: number | undefined
 
-const reviewStages = ['文档解析', '法律条款检索', '风险识别', '生成审查报告']
+const reviewStages = ['合同上传完成', '文档解析', '条款识别', '风险分析', '证据绑定', '报告生成']
 
 const statusPresentations: Record<TaskStatus, StatusPresentation> = {
-  PENDING: { label: '等待分析', type: 'info' },
-  PROCESSING: { label: '分析中', type: 'warning' },
+  PENDING: { label: '合同上传完成', type: 'info' },
+  PROCESSING: { label: '正在处理合同', type: 'warning' },
   SUCCESS: { label: '分析完成', type: 'success' },
-  FAILED: { label: '分析失败', type: 'danger' },
+  FAILED: { label: '分析未完成', type: 'danger' },
 }
 
 const statusPresentation = computed<StatusPresentation>(() => (
   task.value ? statusPresentations[task.value.status] : { label: '加载中', type: 'info' }
 ))
 const report = computed<LegalRiskReport | null>(() => parseReport(task.value?.result))
+const analysisTimeline = computed<TimelineStage[]>(() => {
+  const status = task.value?.status
+  const completeCount = status === 'SUCCESS' ? reviewStages.length : 1
+  const activeIndex = status === 'PROCESSING' ? completeCount : -1
+  return reviewStages.map((label, index) => ({
+    label,
+    state: index < completeCount ? 'complete' : index === activeIndex ? 'active' : 'pending',
+  }))
+})
 const progressPercentage = computed(() => {
   const value = Number.parseInt(task.value?.progress ?? '0', 10)
   return Number.isNaN(value) ? 0 : Math.min(100, Math.max(0, value))
@@ -130,30 +146,56 @@ function parseRecommendations(value: unknown): string[] {
     : []
 }
 
-function parseSources(value: unknown): LegalReportSource[] {
+function parseSources(value: unknown): ReportSource[] {
   if (!Array.isArray(value)) return []
   const sources = value
     .filter(isRecord)
-    .map((source): LegalReportSource | null => {
+    .map((source): ReportSource | null => {
+      if (source.type === 'legal') {
+        const lawName = readString(source, 'law_name')
+        const articleNumber = readString(source, 'article_number')
+        const status = readString(source, 'status')
+        const legalSource = readString(source, 'source')
+        if (
+          !lawName
+          || !articleNumber
+          || !legalSource
+          || (status !== 'active' && status !== 'repealed' && status !== 'unknown')
+        ) return null
+        return {
+          type: 'legal',
+          citation_id: readString(source, 'citation_id') || undefined,
+          evidence_id: readString(source, 'evidence_id') || undefined,
+          article_id: readString(source, 'article_id') || undefined,
+          law_name: lawName,
+          article_number: articleNumber,
+          status,
+          effective_date: readString(source, 'effective_date') || undefined,
+          source: legalSource,
+        }
+      }
       const documentId = readString(source, 'document_id')
       const filename = readString(source, 'filename')
       const page = readEvidencePage(source)
       const chunkIndex = readNonNegativeInteger(source, 'chunk_index')
       if (!documentId || !filename || page === undefined || chunkIndex === null) return null
       return {
+        type: 'contract',
         document_id: documentId,
         filename,
         page,
         chunk_index: chunkIndex,
       }
     })
-    .filter((source): source is LegalReportSource => source !== null)
+    .filter((source): source is ReportSource => source !== null)
 
   return [...new Map(
-    sources.map((source) => [
-      `${source.document_id}:${source.page ?? 'none'}:${source.chunk_index}`,
-      source,
-    ]),
+    sources.map((source) => {
+      const key = source.type === 'legal'
+        ? 'legal:' + (source.article_id ?? source.law_name) + ':' + source.article_number
+        : 'contract:' + source.document_id + ':' + (source.page ?? 'none') + ':' + source.chunk_index
+      return [key, source]
+    }),
   ).values()]
 }
 
@@ -168,7 +210,10 @@ function parseReport(rawResult: string | null | undefined): LegalRiskReport | nu
       risk_level: normalizeRiskLevel(root.risk_level),
       issues: parseIssues(root.issues),
       recommendations: parseRecommendations(root.recommendations),
-      sources: parseSources(root.sources),
+      sources: parseSources([
+        ...(Array.isArray(root.sources) ? root.sources : []),
+        ...(root !== parsed && Array.isArray(parsed.sources) ? parsed.sources : []),
+      ]),
     }
   } catch {
     return null
@@ -334,29 +379,31 @@ onBeforeUnmount(stopPolling)
             <span class="processing-mark" aria-hidden="true">AI</span>
             <div>
               <h2>AI 正在审查合同</h2>
-              <p>系统正在处理您的合同，页面将每 2 秒自动刷新。</p>
+              <p>系统正在提取关键条款并分析潜在风险，页面将自动更新。</p>
             </div>
           </div>
           <el-progress :percentage="progressPercentage" :stroke-width="10" />
-          <div class="review-stage-list" aria-label="合同审查流程说明">
-            <div v-for="(stage, index) in reviewStages" :key="stage" class="review-stage">
-              <span>{{ index + 1 }}</span>
-              <strong>{{ stage }}</strong>
+          <div class="review-stage-list" aria-label="合同分析流程">
+            <div
+              v-for="(stage, index) in analysisTimeline"
+              :key="stage.label"
+              class="review-stage"
+              :class="'is-' + stage.state"
+            >
+              <span>{{ stage.state === 'complete' ? '✓' : index + 1 }}</span>
+              <strong>{{ stage.label }}</strong>
+              <small v-if="stage.state === 'active'">正在进行</small>
             </div>
           </div>
-          <p class="stage-note">以上为标准分析流程说明，实际执行阶段以系统任务进度为准。</p>
+          <p class="stage-note">流程依据当前任务状态展示，不包含内部推理过程。</p>
         </el-card>
       </template>
 
       <template v-else-if="task?.status === 'FAILED'">
         <el-card shadow="never" class="content-card failed-card">
           <div class="failed-mark" aria-hidden="true">!</div>
-          <h2>分析失败</h2>
-          <p>系统未能完成本次合同审查。</p>
-          <div class="error-detail">
-            <strong>错误详情</strong>
-            <p>{{ task.result || '暂未提供失败原因' }}</p>
-          </div>
+          <h2>本次分析未完成</h2>
+          <p>暂未生成可展示的风险报告。您可以返回合同列表，或重新上传合同后再次发起分析。</p>
           <div class="failed-actions">
             <el-button @click="$router.push('/dashboard')">返回合同列表</el-button>
             <el-button type="primary" @click="$router.push('/documents/upload')">重新上传合同</el-button>
@@ -365,6 +412,18 @@ onBeforeUnmount(stopPolling)
       </template>
 
       <template v-else-if="task?.status === 'SUCCESS' && report">
+        <section class="demo-analysis-timeline" aria-label="分析已完成流程">
+          <div>
+            <p class="section-kicker">分析流程</p>
+            <h2>合同分析已完成</h2>
+          </div>
+          <ol>
+            <li v-for="stage in analysisTimeline" :key="stage.label">
+              <span aria-hidden="true">✓</span>
+              <strong>{{ stage.label }}</strong>
+            </li>
+          </ol>
+        </section>
         <div class="success-layout">
           <aside class="pdf-column" aria-label="原合同 PDF 预览">
             <PdfPreview
@@ -534,6 +593,12 @@ onBeforeUnmount(stopPolling)
 .review-stage-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 30px; }
 .review-stage { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
 .review-stage > span { display: grid; flex: 0 0 auto; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--text-secondary); font-size: 11px; }
+.review-stage.is-complete > span { border-color: #61ae86; color: #fff; background: #2a8a62; }
+.review-stage.is-active { color: #245ea8; }
+.review-stage.is-active > span { border-color: #245ea8; color: #fff; background: #245ea8; }
+.review-stage.is-pending { color: var(--text-tertiary); }
+.review-stage small { color: var(--el-color-primary); font-size: 11px; }
+
 .stage-note { margin: 18px 0 0; color: var(--text-tertiary); font-size: 12px; }
 .failed-card { text-align: center; }
 .failed-mark { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 18px; border-radius: 50%; color: #dc2626; background: #fef2f2; font-size: 24px; font-weight: 700; }
@@ -542,6 +607,12 @@ onBeforeUnmount(stopPolling)
 .error-detail p { margin: 8px 0 0; color: #7f1d1d; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
 .failed-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 
+.demo-analysis-timeline { display: flex; align-items: center; justify-content: space-between; gap: 22px; margin: 0 0 20px; padding: 18px 20px; border: 1px solid #dce7f4; border-radius: var(--radius-md); background: linear-gradient(100deg, #fbfdff, #f4f8fd); }
+.demo-analysis-timeline h2 { margin: 4px 0 0; font-size: 17px; }
+.demo-analysis-timeline ol { display: flex; flex: 1; justify-content: flex-end; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.demo-analysis-timeline li { display: flex; align-items: center; gap: 7px; color: #3f5873; font-size: 12px; white-space: nowrap; }
+.demo-analysis-timeline li span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; background: #2a8a62; font-size: 11px; font-weight: 800; }
+
 @media (max-width: 1020px) {
   .success-layout { grid-template-columns: 1fr; }
   .pdf-column { position: static; }
@@ -549,6 +620,8 @@ onBeforeUnmount(stopPolling)
 
 @media (max-width: 767px) {
   .task-context-main { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .demo-analysis-timeline { align-items: flex-start; flex-direction: column; }
+  .demo-analysis-timeline ol { flex-wrap: wrap; justify-content: flex-start; gap: 10px 14px; }
   .task-status { align-self: flex-start; }
   .risk-distribution { grid-template-columns: 1fr; }
   .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }

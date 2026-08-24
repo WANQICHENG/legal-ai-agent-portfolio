@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "sources": [
+    {
+      "id": "civil-code-contract",
+      "name": "中华人民共和国民法典合同编",
+      "status": "active",
+      "articles": [
+        "laws/civil_code_contract.json"
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 
 from openai import APIError, AsyncOpenAI
 
@@ -7,6 +8,15 @@ from app.core.config import Settings
 logger = logging.getLogger(__name__)
 
 JSON_MAX_TOKENS = 4096
+
+
+@dataclass(frozen=True, slots=True)
+class LLMJSONResponse:
+    content: str
+    model_name: str
+    input_tokens: int | None
+    output_tokens: int | None
+    total_tokens: int | None
 
 
 class LLMConfigurationError(RuntimeError):
@@ -44,8 +54,18 @@ class LLMService:
         answer = completion.choices[0].message.content if completion.choices else None
         return self._require_content(answer)
 
+    @property
+    def model_name(self) -> str:
+        return self._model
+
     async def chat_json(self, message: str) -> str:
         """Run a JSON-only completion without changing normal chat behavior."""
+
+        return (await self.chat_json_with_metadata(message)).content
+
+    async def chat_json_with_metadata(self, message: str) -> LLMJSONResponse:
+        """Return content plus provider usage for internal observability."""
+
         try:
             completion = await self._client.chat.completions.create(
                 model=self._model,
@@ -66,7 +86,19 @@ class LLMService:
             finish_reason,
             len(normalized),
         )
-        return normalized
+        usage = getattr(completion, "usage", None)
+        response_model = getattr(completion, "model", None)
+        return LLMJSONResponse(
+            content=normalized,
+            model_name=(
+                response_model
+                if isinstance(response_model, str) and response_model.strip()
+                else self._model
+            ),
+            input_tokens=_usage_token(usage, "prompt_tokens"),
+            output_tokens=_usage_token(usage, "completion_tokens"),
+            total_tokens=_usage_token(usage, "total_tokens"),
+        )
 
     @staticmethod
     def _require_content(answer: str | None) -> str:
@@ -82,3 +114,10 @@ class LLMService:
             getattr(exc, "request_id", None),
         )
         raise LLMServiceError("DeepSeek service request failed") from exc
+
+
+def _usage_token(usage: object, field: str) -> int | None:
+    value = getattr(usage, field, None)
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None

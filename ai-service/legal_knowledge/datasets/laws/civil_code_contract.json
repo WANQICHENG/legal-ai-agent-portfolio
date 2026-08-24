@@ -1,0 +1,40 @@
+{
+  "dataset_id": "civil-code-contract-sample-v1",
+  "version": "1.0",
+  "sample_only": true,
+  "articles": [
+    {
+      "id": "civil-code-article-509",
+      "law_name": "中华人民共和国民法典",
+      "article_number": "第五百零九条",
+      "title": "合同履行原则",
+      "content": "当事人应当按照约定全面履行自己的义务。",
+      "category": "contract",
+      "status": "active",
+      "effective_date": "2021-01-01",
+      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+    },
+    {
+      "id": "civil-code-article-562",
+      "law_name": "中华人民共和国民法典",
+      "article_number": "第五百六十二条",
+      "title": "合同约定解除",
+      "content": "当事人协商一致，可以解除合同。",
+      "category": "contract",
+      "status": "active",
+      "effective_date": "2021-01-01",
+      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+    },
+    {
+      "id": "civil-code-article-577",
+      "law_name": "中华人民共和国民法典",
+      "article_number": "第五百七十七条",
+      "title": "违约责任",
+      "content": "当事人一方不履行合同义务或者履行合同义务不符合约定的，应当承担继续履行、采取补救措施或者赔偿损失等违约责任。",
+      "category": "contract",
+      "status": "active",
+      "effective_date": "2021-01-01",
+      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+    }
+  ]
+}

@@ -53,23 +53,38 @@ export interface LegalRiskIssue {
 }
 
 
-export interface LegalReportSource {
+export interface ContractReportSource {
+  type?: 'contract'
   document_id: string
   filename: string
   page: number | null
   chunk_index: number
 }
 
+export interface LegalReportSource {
+  type: 'legal'
+  citation_id?: string
+  evidence_id?: string
+  article_id?: string
+  law_name: string
+  article_number: string
+  status: 'active' | 'repealed' | 'unknown'
+  effective_date?: string
+  source: string
+}
+
+export type ReportSource = ContractReportSource | LegalReportSource
+
 export interface LegalRiskReport {
   summary: string
   risk_level: LegalRiskLevel
   issues: LegalRiskIssue[]
   recommendations: string[]
-  sources: LegalReportSource[]
+  sources: ReportSource[]
 }
 
 export interface AgentSkillChatResponse {
   skill: string
   analysis: LegalRiskReport
-  sources: LegalReportSource[]
+  sources: ReportSource[]
 }

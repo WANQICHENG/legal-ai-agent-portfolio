@@ -7,7 +7,11 @@ from unittest.mock import AsyncMock, Mock
 from fastapi.testclient import TestClient
 
 from app.agent_core.errors import AgentCoreExecutionError
-from app.agent_core.schemas import VerifiedAgentResult, VerifiedRiskIssue
+from app.agent_core.schemas import (
+    RiskEvidenceBinding,
+    VerifiedAgentResult,
+    VerifiedRiskIssue,
+)
 from app.api.agent_skill import get_skill_execution_service
 from app.core.config import Settings
 from app.main import app
@@ -58,6 +62,9 @@ def verified_result() -> VerifiedAgentResult:
                 severity="high",
                 evidence_ids=["E1"],
                 evidence=[real_evidence()],
+                evidence_binding=RiskEvidenceBinding(
+                    contract_citations=["E1"],
+                ),
                 suggestion="限制责任范围",
             )
         ],

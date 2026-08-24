@@ -43,6 +43,12 @@ class AgentVerificationError(AgentCoreError):
     error_code = "agent_verification_error"
 
 
+class AgentSkillIntegrationError(AgentCoreError):
+    """Raised when deterministic Skill selection or execution is invalid."""
+
+    error_code = "agent_skill_integration_error"
+
+
 class AgentToolError(AgentCoreError):
     """Base class for tool lookup, validation, or execution failures."""
 

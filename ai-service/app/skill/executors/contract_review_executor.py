@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from functools import lru_cache
 from typing import Any
 
 from pydantic import ValidationError
@@ -12,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from app.agent_core.report_adapter import AgentReportAdapter
 from app.agent_core.runner import AgentCoreRunner
 from app.core.config import get_settings
+from app.rag.embeddings import get_embedding_model
 from app.rag.retriever import DocumentRetriever
 from app.schemas.evidence import ContractEvidence
 from app.schemas.legal_report import LegalRiskIssue, LegalRiskReport
@@ -20,6 +22,8 @@ from app.services.llm_service import LLMService
 from app.skill.evidence_binding import build_sources
 from app.skill.executor import SkillExecutionResult
 from app.skill.models import SkillDefinition
+from legal_knowledge.retriever import LegalRetriever
+from legal_knowledge.vector_store import LegalVectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +63,7 @@ class ContractReviewExecutor:
         *,
         agent_core_v2_enabled: bool | None = None,
         agent_core_runner: AgentCoreRunner | None = None,
+        legal_retriever: LegalRetriever | None = None,
         report_adapter: AgentReportAdapter | None = None,
     ) -> None:
         self._retriever = retriever
@@ -69,6 +74,7 @@ class ContractReviewExecutor:
             else agent_core_v2_enabled
         )
         self._agent_core_runner = agent_core_runner
+        self._legal_retriever = legal_retriever
         self._report_adapter = report_adapter or AgentReportAdapter()
 
     async def execute(
@@ -112,6 +118,7 @@ class ContractReviewExecutor:
         runner = self._agent_core_runner or AgentCoreRunner.from_services(
             retriever=self._retriever,
             llm_service=self._llm_service,
+            legal_retriever=self._legal_retriever or _default_legal_retriever(),
         )
         verified = await runner.run(
             user_id=user_id,
@@ -381,3 +388,12 @@ def _evidence_to_retrieved_document(evidence: ContractEvidence) -> dict[str, Any
             "chunk_index": evidence.chunk_index,
         },
     }
+
+
+@lru_cache
+def _default_legal_retriever() -> LegalRetriever:
+    """Build one process-local retriever for the isolated legal_laws store."""
+
+    return LegalRetriever(
+        LegalVectorStore(embeddings=get_embedding_model())
+    )

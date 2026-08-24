@@ -4,7 +4,11 @@ import unittest
 
 from app.agent_core.errors import AgentReportAdapterError
 from app.agent_core.report_adapter import AgentReportAdapter
-from app.agent_core.schemas import VerifiedAgentResult, VerifiedRiskIssue
+from app.agent_core.schemas import (
+    RiskEvidenceBinding,
+    VerifiedAgentResult,
+    VerifiedRiskIssue,
+)
 from app.schemas.evidence import ContractEvidence
 
 
@@ -37,6 +41,11 @@ def issue(
         severity=severity,
         evidence_ids=[f"E{index}" for index in range(1, len(bound_evidence) + 1)],
         evidence=bound_evidence,
+        evidence_binding=RiskEvidenceBinding(
+            contract_citations=[
+                f"E{index}" for index in range(1, len(bound_evidence) + 1)
+            ],
+        ),
         suggestion=f"修改建议 {candidate_id}",
     )
 
@@ -62,6 +71,7 @@ class AgentReportAdapterTest(unittest.TestCase):
             report.sources,
             [
                 {
+                    "type": "contract",
                     "document_id": "doc-A",
                     "filename": "gold.pdf",
                     "page": 4,

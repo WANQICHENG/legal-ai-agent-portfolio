@@ -8,6 +8,28 @@
 
 > 本系统输出仅用于学习、研究和辅助分析，不构成正式法律意见，不能替代执业律师。真实交易、诉讼、重大权益和时效事项必须由法律专业人员复核。
 
+## Release Status
+
+**Release:** v0.3-mvp-release
+
+Completed:
+
+- N1 Evaluation
+- N2 Gold Dataset
+- N3 Observability
+- N4 Legal Knowledge RAG
+- N5 Legal Skill Layer
+- N6 Demo Polish
+
+This release packages the completed MVP capabilities without changing the public API contract, Agent feature-flag defaults, or production reasoning behavior.
+
+## Known Limitations
+
+- The legal dataset is currently sample_only; it is not a production legal database.
+- OCR is not implemented.
+- The system is not prepared for commercial deployment or large-scale multi-tenant operation.
+- Outputs are not formal legal advice and require professional legal review.
+
 ## 产品目标与边界
 
 当前 MVP 目标：
@@ -175,6 +197,92 @@ Phase N2.3 Real Gold Dataset 状态：
 - 已增加严格确定性的 Evidence Page Match 与 Evidence Keyword Match，不使用 LLM Judge、Embedding 或模糊匹配。
 - 生产 Agent、Prompt、Retriever、模型配置和 Feature Flag 均未改变。
 
+## Current Reliability Status
+
+Phase N3.1 Agent Execution Trace 已完成：
+
+- 每次 Agent Core 运行生成内部 `AgentRunTrace` 和唯一 `run_id`。
+- Planner、LegalReasoner、Verifier 记录节点状态、UTC 时间和耗时。
+- 失败节点只记录 `LLM_ERROR`、`TIMEOUT`、`RETRIEVAL_ERROR`、`VALIDATION_ERROR` 或 `UNKNOWN`。
+- Trace 保存在有界进程内存并输出安全结构化日志。
+- Trace 不进入 AgentState、LegalRiskReport、AgentSkillChatResponse 或浏览器返回结构。
+- Trace 不保存用户问题、Prompt、合同正文、Evidence quote、模型响应、JWT、Token 或 API Key。
+- 原有节点执行顺序、异常传播和 Agent 输出保持不变。
+
+Phase N3.2 LLM Metrics & Cost Tracking 已完成：
+
+- LLM 指标覆盖 Planner、LegalReasoner 和 Verifier，且不修改节点执行逻辑。
+- `LLMCallMetric` 仅保存 run、node、model、duration、provider usage、success 和安全错误分类。
+- `AgentRunMetrics` 聚合调用数、provider token、LLM 调用耗时和可选成本估算。
+- Token 只读取 DeepSeek/OpenAI 风格 `response.usage`；缺失时为 `null`，禁止自行估算。
+- 成本费率通过 `ModelCostCalculator` 显式配置；没有模型价格配置时为 `null`。
+- Evaluation 报告支持可选 `runtime_metrics`，旧评分字段和评分规则保持不变。
+- Prompt、Retriever、Vector Store、Feature Flag 和 Agent API schema 均未改变。
+
+
+Phase N3.3 Unified Agent Benchmark Report 已完成：
+
+- Evaluation 将 Risk、Citation、Structure、Evidence Page 和 Evidence Keyword 得分与 Trace、LLM usage、成本估算聚合为统一 Case Benchmark。
+- CLI 新增 `--report-mode benchmark`；默认 `score` 模式和 `latest.json` 保持兼容，Benchmark 单独写入 `latest_benchmark.json`。
+- Runtime 失败时保留质量指标并明确标记失败；缺失 Trace、token 或成本时字段保持 `null`。
+- Benchmark 只保存 ID、score、status、duration、token count 和 cost，不保存问题、Prompt、合同正文、Evidence quote、模型响应或凭据。
+- 该能力仅扩展 Evaluation/Observability 聚合，不改变 Agent 行为或 API schema。
+## Current Legal Knowledge Status
+
+Phase N4.1 Legal Knowledge Base Foundation 已完成：
+
+- 已建立独立的 `LegalArticle` 数据模型、JSON Schema、Dataset Registry、Loader 和严格 Validator。
+- 已提供 3 条 `sample_only` 民法典合同编示例，用于验证合同履行、合同解除和违约责任的数据结构。
+- 校验覆盖必填字段、严格类型、状态枚举、非空条文、ISO 日期、重复 Article ID 和 Registry 路径边界。
+- 法律知识数据不包含用户合同、生产 Document ID、Prompt、模型输出或凭据，也不自动连接或下载外部法律数据。
+- 示例文本不是完整法律语料；进入真实检索和产品使用前必须对照权威现行来源进行人工法律核验。
+
+
+
+Phase N4.2 Legal Knowledge Vector Index + Retriever Foundation 已完成：
+
+- 已建立固定 collection `legal_laws` 的独立 `LegalVectorStore`，默认使用 `./data/legal_chroma`，与合同 `legal_documents` 隔离。
+- Indexer 使用稳定 Article ID 和 Chroma upsert，重复初始化不会增加重复向量。
+- 初始化脚本读取本地 Registry，并通过依赖注入复用现有 `get_embedding_model()`；未创建新的 Embedding provider 或修改生产 Embedding 配置。
+- `LegalRetriever` 返回结构化 Article result 和余弦相似度分数，支持 `category`、`status` 基础 metadata filter。
+- 法律向量 metadata 仅包含 Article ID、法律名称、条文编号、类别、状态、生效日期和来源，不包含用户或合同作用域字段。
+- N4.3 已将 Legal Retriever 接入 Agent Core v2：合同 Evidence 与 Legal Evidence 独立检索、分开编号并在内部合并。
+- Reasoner 仅可通过 L 编号引用检索到的法律依据；Verifier 对法律 Evidence ID 和支持性进行 fail-closed 校验。
+- 法律检索异常时降级到既有合同证据流程，不查询或回退到合同 collection；公开 Agent API 和 LegalRiskReport schema 保持不变。
+- 报告级 sources 支持独立的 legal Citation metadata；合同 Citation 结构和 ContractEvidence 程序绑定保持兼容。
+- 当前法律语料仍为 sample_only；尚未实现权威法律全集、版本冲突处理、法律引用前端展示或检索质量基准。
+
+Phase N4.4 Legal Citation Generation and Evidence Binding 已完成：
+
+- 已增加内部 LegalCitation 模型和确定性 Citation Builder；Citation metadata 只能复制自 LegalEvidenceEntry。
+- Citation Validator 对 evidence ID、article ID、法律名称、条号、状态、生效日期和来源做严格一致性校验，不自动修复。
+- 每个 VerifiedRiskIssue 通过 RiskEvidenceBinding 分开保存合同 E 编号与法律 L 编号。
+- 普通合同事实风险允许仅绑定合同 Evidence；明确法律判断缺少 Legal Citation 时继续 fail closed。
+- Report Adapter 在输出前重新校验内部 Citation，合同 sources 保留旧字段并增加 type=contract 判别字段，法律 sources 仅输出身份与来源 metadata，不输出法律全文。
+- LegalRiskReport、ContractEvidence、Agent API、Contract Retriever、collection 和 Feature Flag 默认值均未改变。
+
+## Current Legal Skill Layer Status
+
+Phase N5.1 Legal Skill Layer Foundation 已完成：
+
+- 已创建独立的 legal_skills 声明式配置包，与现有生产 app/skill 和 Agent Core Runtime 解耦。
+- LegalSkill 纯数据模型包含 ID、分类、版本、状态、风险维度、分析步骤、证据需求和输出 Schema。
+- Loader 与 Validator 严格拒绝缺失字段、非法版本/状态、错误证据类型、无效输出 Schema 和敏感运行时字段，不自动修复。
+- 独立 Registry 支持加载、查询和确定性列举 Skill metadata，并拒绝重复 skill_id。
+- 已提供付款、续约和违约三个 sample_only 模板；模板不包含法条、合同文本、客户数据或可执行法律规则。
+- 当前 Framework 未接入 Planner、Reasoner、Verifier、Graph、Runner、生产 Skill Executor 或 Evaluation。
+- 未来 Skill 将提供经专业审核和 Evaluation 验证的审查工作流，但必须经过独立显式集成阶段才能影响 Agent Runtime。
+
+Phase N5.2 Contract Review Skill Execution Framework 已完成：
+
+- 已建立独立 BaseSkillExecutor 与 LegalSkillExecutionService，不依赖 LLM、数据库、Retriever 或生产 app/skill。
+- SkillExecutionContext 只接收 LegalSkill、合同 Evidence Fragment 和法律 Evidence Fragment，不包含用户、认证或 Prompt 数据。
+- SkillResult 提供 skill_id、风险信号、required evidence、确定性覆盖率和执行状态。
+- 已实现 payment、renewal、breach 三个基础 Executor，仅进行简单审查信号识别，不形成复杂法律结论。
+- Base Executor 强制所有风险 Evidence ID 必须来自输入 Context，禁止生成新的 E/L ID；空合同 Evidence 明确失败。
+- LegalSkillRegistry 将 metadata 与 Executor class mapping 分开管理，JSON Skill 不保存 Python 类路径。
+- 当前执行层仍未接入 Planner、Reasoner、Verifier、Graph、Runner、Agent API 或生产任务流程；Agent integration 延后至 N5.3。
+
 ## Future Development Roadmap
 
 ### 1. Evaluation
@@ -205,3 +313,20 @@ Phase N2.3 Real Gold Dataset 状态：
 - 支持结构化报告导出和审计记录。
 - 完善 Docker、配置管理、可观测性和生产部署。
 - 逐步增加 OCR、异步任务、流式体验、租户化和第三方权威数据源。
+
+
+Phase N5.3 Skill Agent Integration + Risk Evaluation 已完成：
+
+- Agent Core 内部图新增确定性 Skill Selection 与 Skill Execution 节点，支持 payment、renewal、breach 三个基础 Skill。
+- AgentState 内部保存 selected_skill、skill_result 和经 Evidence 校验的 Skill 风险信号；这些字段不进入公开 API。
+- Risk Evaluation Adapter 只绑定 State 中已有 E/L Evidence，验证当前合同 scope，并拒绝未知或无 Evidence 的风险。
+- Skill 输出不替代 LegalReasoner 或 Verifier 的最终裁决，既有 retry、异常传播、Trace、Prompt、Retriever、Citation Builder 和 Feature Flag 保持不变。
+- N5.3 测试使用本地确定性数据，不调用 DeepSeek。
+
+
+Phase N5.4 Skill Evaluation Benchmark 已完成：
+
+- 已建立 payment、renewal、breach 三个 sample-only Skill Gold Case 与最小 synthetic Evidence fixture。
+- 离线 Evaluator 复用 N5.3 确定性 Skill Selection 与 N5.2 Execution Service，计算选择准确率、风险识别、Evidence Binding 和综合得分。
+- --report-mode skill 独立生成 latest_skill.json，不需要 JWT、Backend、Agent API 或 DeepSeek。
+- 报告仅保存 Case/Skill ID 和得分，不保存 fixture quote、用户问题、合同正文或凭据。

@@ -3,7 +3,7 @@ import axios from 'axios'
 import { ref } from 'vue'
 
 import { askDocumentAgent } from '@/api/agent'
-import type { ContractEvidence, LegalRiskReport } from '@/types/api'
+import type { ContractEvidence, LegalRiskReport, ReportSource } from '@/types/api'
 import LegalRiskReportPanel from '@/components/LegalRiskReportPanel.vue'
 
 const props = defineProps<{
@@ -25,6 +25,17 @@ const quickQuestions = [
   '检查自动续期和终止机制',
   '识别违约责任与责任上限风险',
 ]
+
+function reportSourceKey(source: ReportSource): string {
+  if (source.type === 'legal') {
+    return 'legal:' + (source.article_id ?? source.law_name) + ':' + source.article_number
+  }
+  return 'contract:' + source.document_id + ':' + (source.page ?? 'none') + ':' + source.chunk_index
+}
+
+function mergeReportSources(sources: ReportSource[]): ReportSource[] {
+  return [...new Map(sources.map((source) => [reportSourceKey(source), source])).values()]
+}
 
 function fillQuestion(value: string) {
   question.value = value
@@ -60,7 +71,10 @@ async function submit() {
       props.databaseDocumentId,
       normalizedQuestion,
     )
-    latestReport.value = response.analysis
+    latestReport.value = {
+      ...response.analysis,
+      sources: mergeReportSources([...response.analysis.sources, ...response.sources]),
+    }
   } catch (cause: unknown) {
     error.value = safeErrorMessage(cause)
   } finally {
@@ -146,13 +160,21 @@ async function submit() {
       </div>
     </el-card>
 
-    <LegalRiskReportPanel
-      v-if="latestReport"
-      :report="latestReport"
-      :selected-evidence-key="selectedEvidenceKey"
-      :evidence-action-message="evidenceActionMessage"
-      @view-source="emit('viewSource', $event)"
-    />
+    <section v-if="latestReport" class="agent-answer-section" aria-label="Agent 分析结论">
+      <div class="agent-answer-heading">
+        <div>
+          <p class="section-kicker">分析结论</p>
+          <h2>基于当前合同的审查结果</h2>
+        </div>
+        <span>已绑定合同证据与建议</span>
+      </div>
+      <LegalRiskReportPanel
+        :report="latestReport"
+        :selected-evidence-key="selectedEvidenceKey"
+        :evidence-action-message="evidenceActionMessage"
+        @view-source="emit('viewSource', $event)"
+      />
+    </section>
 
     <el-empty
       v-else-if="!submitting && !error"
@@ -172,6 +194,11 @@ async function submit() {
 .composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 14px; }
 .composer-footer span { color: var(--text-tertiary); font-size: 12px; line-height: 1.6; }
 .agent-state-alert { margin: 16px 0; }
+.agent-answer-section { margin-top: 22px; }
+.agent-answer-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+.agent-answer-heading h2 { margin: 4px 0 0; font-size: 18px; }
+.agent-answer-heading > span { color: var(--text-tertiary); font-size: 12px; }
+
 .agent-loading-card :deep(.el-card__body) { display: flex; align-items: center; gap: 15px; }
 .agent-loading-card h3 { margin: 0 0 5px; font-size: 16px; }
 .agent-loading-card p { margin: 0; color: var(--text-secondary); font-size: 13px; }
@@ -186,7 +213,7 @@ async function submit() {
 .agent-loading-steps span.is-active { color: #245ea8; background: #eaf2fc; }
 
 @media (max-width: 600px) {
-  .agent-heading, .composer-footer { align-items: stretch; flex-direction: column; }
+  .agent-heading, .composer-footer, .agent-answer-heading { align-items: stretch; flex-direction: column; }
   .composer-footer .el-button { width: 100%; }
 }
 </style>

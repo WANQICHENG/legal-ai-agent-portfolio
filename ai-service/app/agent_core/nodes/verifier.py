@@ -9,11 +9,14 @@ from typing import Any, Protocol, get_args
 
 from pydantic import ValidationError
 
+from app.agent_core.citation_builder import build_legal_citations
 from app.agent_core.errors import AgentVerificationError
 from app.agent_core.schemas import (
     CandidateRiskIssue,
     EvidenceEntry,
     IssueVerification,
+    LegalEvidenceEntry,
+    RiskEvidenceBinding,
     VerificationResult,
     VerificationStatus,
     VerifiedAgentResult,
@@ -56,8 +59,22 @@ class DeterministicEvidenceGate:
             if reason_code is not None:
                 return self._reject(candidate, reason_code)
 
+        legal_evidence_ids = _unique_non_blank(candidate.legal_evidence_ids)
+        if _requires_legal_support(candidate) and not legal_evidence_ids:
+            return self._legal_insufficient(candidate)
+        legal_evidence_map = {
+            entry.evidence_id: entry for entry in state["legal_evidence"]
+        }
+        if any(evidence_id not in legal_evidence_map for evidence_id in legal_evidence_ids):
+            return self._reject(candidate, "candidate_legal_evidence_id_not_found")
+
         return DeterministicGateResult(
-            candidate=candidate.model_copy(update={"evidence_ids": evidence_ids}),
+            candidate=candidate.model_copy(
+                update={
+                    "evidence_ids": evidence_ids,
+                    "legal_evidence_ids": legal_evidence_ids,
+                }
+            ),
             rejection=None,
         )
 
@@ -70,6 +87,20 @@ class DeterministicEvidenceGate:
                 status=VerificationStatus.UNSUPPORTED,
                 supported_evidence_ids=[],
                 reason_code=reason_code,
+                retry_queries=[],
+            ),
+        )
+
+    @staticmethod
+    def _legal_insufficient(candidate: CandidateRiskIssue) -> DeterministicGateResult:
+        return DeterministicGateResult(
+            candidate=None,
+            rejection=IssueVerification(
+                candidate_id=candidate.candidate_id,
+                status=VerificationStatus.NEEDS_MORE_EVIDENCE,
+                supported_evidence_ids=[],
+                supported_legal_evidence_ids=[],
+                reason_code="legal_evidence_insufficient",
                 retry_queries=[],
             ),
         )
@@ -106,6 +137,7 @@ class SemanticVerifier:
             verification=verification,
             candidates_by_id=candidates_by_id,
             evidence_pool=state["evidence_pool"],
+            legal_evidence_pool=state["legal_evidence"],
             document_id=state["runtime"].document_id,
         )
         return {
@@ -178,8 +210,13 @@ def _enforce_semantic_decision(
         return _semantic_rejection(candidate, "semantic_candidate_id_mismatch")
 
     supported_ids = _unique_non_blank(decision.supported_evidence_ids)
+    supported_legal_ids = _unique_non_blank(decision.supported_legal_evidence_ids)
     allowed_ids = set(candidate.evidence_ids)
+    allowed_legal_ids = set(candidate.legal_evidence_ids)
     evidence_map = {entry.evidence_id: entry for entry in state["evidence_pool"]}
+    legal_evidence_map = {
+        entry.evidence_id: entry for entry in state["legal_evidence"]
+    }
     if any(evidence_id not in allowed_ids for evidence_id in supported_ids):
         return _semantic_rejection(candidate, "semantic_evidence_outside_candidate")
     if any(evidence_id not in evidence_map for evidence_id in supported_ids):
@@ -190,22 +227,50 @@ def _enforce_semantic_decision(
         for evidence_id in supported_ids
     ):
         return _semantic_rejection(candidate, "semantic_evidence_scope_invalid")
+    if any(evidence_id not in allowed_legal_ids for evidence_id in supported_legal_ids):
+        return _semantic_rejection(candidate, "semantic_legal_evidence_outside_candidate")
+    if any(evidence_id not in legal_evidence_map for evidence_id in supported_legal_ids):
+        return _semantic_rejection(candidate, "semantic_legal_evidence_id_not_found")
 
     if decision.status is VerificationStatus.SUPPORTED:
         if not supported_ids:
             return _semantic_rejection(candidate, "semantic_supported_evidence_empty")
+        if _requires_legal_support(candidate) and not supported_legal_ids:
+            return _semantic_legal_insufficient(candidate)
         return decision.model_copy(
-            update={"supported_evidence_ids": supported_ids, "retry_queries": []}
+            update={
+                "supported_evidence_ids": supported_ids,
+                "supported_legal_evidence_ids": supported_legal_ids,
+                "retry_queries": [],
+            }
         )
     if decision.status is VerificationStatus.NEEDS_MORE_EVIDENCE:
         return decision.model_copy(
             update={
                 "supported_evidence_ids": supported_ids,
+                "supported_legal_evidence_ids": supported_legal_ids,
                 "retry_queries": _unique_non_blank(decision.retry_queries),
             }
         )
     return decision.model_copy(
-        update={"supported_evidence_ids": [], "retry_queries": []}
+        update={
+            "supported_evidence_ids": [],
+            "supported_legal_evidence_ids": [],
+            "retry_queries": [],
+        }
+    )
+
+
+def _semantic_legal_insufficient(
+    candidate: CandidateRiskIssue,
+) -> IssueVerification:
+    return IssueVerification(
+        candidate_id=candidate.candidate_id,
+        status=VerificationStatus.NEEDS_MORE_EVIDENCE,
+        supported_evidence_ids=[],
+        supported_legal_evidence_ids=[],
+        reason_code="legal_evidence_insufficient",
+        retry_queries=[],
     )
 
 
@@ -256,9 +321,13 @@ def _finalize_verified_result(
     verification: VerificationResult,
     candidates_by_id: dict[str, CandidateRiskIssue],
     evidence_pool: list[EvidenceEntry],
+    legal_evidence_pool: list[LegalEvidenceEntry],
     document_id: str,
 ) -> tuple[VerifiedAgentResult, list[str]]:
     evidence_map = {entry.evidence_id: entry for entry in evidence_pool}
+    legal_evidence_map = {
+        entry.evidence_id: entry for entry in legal_evidence_pool
+    }
     issues: list[VerifiedRiskIssue] = []
     verified_issue_ids: list[str] = []
     for decision in verification.issues:
@@ -275,6 +344,15 @@ def _finalize_verified_result(
         ]
         if not evidence:
             continue
+        legal_entries = [
+            legal_evidence_map[evidence_id]
+            for evidence_id in decision.supported_legal_evidence_ids
+            if evidence_id in legal_evidence_map
+        ]
+        legal_evidence = [entry.evidence for entry in legal_entries]
+        legal_citations = build_legal_citations(legal_entries)
+        if _requires_legal_support(candidate) and not legal_citations:
+            continue
         issues.append(
             VerifiedRiskIssue(
                 candidate_id=candidate.candidate_id,
@@ -283,6 +361,12 @@ def _finalize_verified_result(
                 severity=candidate.severity,
                 evidence_ids=decision.supported_evidence_ids,
                 evidence=evidence,
+                legal_evidence=legal_evidence,
+                legal_citations=legal_citations,
+                evidence_binding=RiskEvidenceBinding(
+                    contract_citations=decision.supported_evidence_ids,
+                    legal_citations=decision.supported_legal_evidence_ids,
+                ),
                 suggestion=candidate.suggestion,
             )
         )
@@ -303,19 +387,51 @@ def _build_verifier_prompt(candidate: CandidateRiskIssue, state: AgentState) -> 
         f"{evidence_id}\n{evidence_map[evidence_id].quote}"
         for evidence_id in candidate.evidence_ids
     )
+    legal_evidence_map = {
+        entry.evidence_id: entry.evidence for entry in state["legal_evidence"]
+    }
+    legal_evidence_text = "\n\n".join(
+        f"{evidence_id}\n{legal_evidence_map[evidence_id].law_name} "
+        f"{legal_evidence_map[evidence_id].article_number}\n"
+        f"{legal_evidence_map[evidence_id].content}"
+        for evidence_id in candidate.legal_evidence_ids
+    ) or "无 Legal Evidence。"
     schema = IssueVerification.model_json_schema()
     return (
         "你是合同风险证据支持性验证器。只判断给定 Evidence 是否支持 Candidate Claim。\n"
         "不得重写风险、生成新风险、补充法律依据或输出长篇推理。\n"
         "status 只能是 supported、needs_more_evidence、unsupported。"
-        "supported_evidence_ids 只能使用候选已引用的 E 编号。只返回 JSON。\n"
+        "supported_evidence_ids 只能使用候选已引用的 E 编号；"
+        "supported_legal_evidence_ids 只能使用候选已引用的 L 编号。"
+        "涉及法律规定、法条或责任依据时必须有受支持的 Legal Evidence，否则返回 evidence insufficient。"
+        "只返回 JSON。\n"
         f"验证规则：{state['skill_profile'].verifier_policy}\n"
         f"Candidate ID：{candidate.candidate_id}\n"
         f"条款：{candidate.clause}\n风险：{candidate.risk}\n"
         f"Evidence：\n{evidence_text}\n"
+        f"Legal Evidence：\n{legal_evidence_text}\n"
         "输出必须符合以下 JSON Schema：\n"
         f"{json.dumps(schema, ensure_ascii=False)}"
     )
+
+
+def _requires_legal_support(candidate: CandidateRiskIssue) -> bool:
+    if candidate.requires_legal_evidence:
+        return True
+    text = f"{candidate.risk} {candidate.suggestion}"
+    legal_markers = (
+        "法律规定",
+        "法律依据",
+        "法条",
+        "民法典",
+        "司法解释",
+        "依法",
+        "责任依据",
+        "合法性",
+        "是否合法",
+        "不合法",
+    )
+    return any(marker in text for marker in legal_markers)
 
 
 def _unique_non_blank(values: Any) -> list[str]:

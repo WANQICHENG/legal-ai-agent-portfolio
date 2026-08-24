@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.evidence import ContractEvidence
 from app.schemas.legal_report import RiskLevel
@@ -110,6 +117,121 @@ class EvidenceEntry(BaseModel):
     evidence: ContractEvidence
 
 
+class LegalEvidence(BaseModel):
+    """Trusted public-law evidence returned only by the legal_laws retriever."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    article_id: str
+    law_name: str
+    article_number: str
+    content: str
+    category: str
+    status: Literal["active", "repealed", "unknown"]
+    effective_date: str
+    source: str
+    score: float
+
+    @field_validator(
+        "article_id",
+        "law_name",
+        "article_number",
+        "content",
+        "category",
+        "effective_date",
+        "source",
+    )
+    @classmethod
+    def legal_evidence_text_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("legal evidence fields must not be blank")
+        return normalized
+
+
+class LegalEvidenceEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    evidence_id: str = Field(pattern=r"^L[1-9][0-9]*$")
+    evidence: LegalEvidence
+
+
+class LegalCitation(BaseModel):
+    """Internal citation copied exactly from retriever-owned legal evidence."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Literal["legal"] = "legal"
+    citation_id: str = Field(pattern=r"^LC[1-9][0-9]*$")
+    evidence_id: str = Field(pattern=r"^L[1-9][0-9]*$")
+    article_id: str
+    law_name: str
+    article_number: str
+    status: Literal["active", "repealed", "unknown"]
+    effective_date: str
+    source: str
+
+    @field_validator(
+        "article_id",
+        "law_name",
+        "article_number",
+        "effective_date",
+        "source",
+    )
+    @classmethod
+    def citation_text_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("legal citation fields must not be blank")
+        return normalized
+
+
+class RiskEvidenceBinding(BaseModel):
+    """Evidence IDs bound to one verified risk item."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    contract_citations: list[str] = Field(default_factory=list)
+    legal_citations: list[str] = Field(default_factory=list)
+
+    @field_validator("contract_citations")
+    @classmethod
+    def contract_ids_must_be_valid(cls, values: list[str]) -> list[str]:
+        if any(re.fullmatch(r"E[1-9][0-9]*", value) is None for value in values):
+            raise ValueError("contract citation IDs must be E identifiers")
+        return values
+
+    @field_validator("legal_citations")
+    @classmethod
+    def legal_ids_must_be_valid(cls, values: list[str]) -> list[str]:
+        if any(re.fullmatch(r"L[1-9][0-9]*", value) is None for value in values):
+            raise ValueError("legal citation IDs must be L identifiers")
+        return values
+
+
+class ContractEvidenceContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Literal["contract"] = "contract"
+    evidence_id: str
+    page: int | None
+    quote: str
+
+
+class LegalEvidenceContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Literal["legal"] = "legal"
+    evidence_id: str
+    law_name: str
+    article_number: str
+    content: str
+    status: Literal["active", "repealed", "unknown"]
+
+
+UnifiedEvidence = ContractEvidenceContext | LegalEvidenceContext
+
+
 def evidence_id_for(sequence: int) -> str:
     """Create an evidence ID; allocation and deduplication belong to Phase 1B."""
 
@@ -152,6 +274,8 @@ class ModelCandidateRiskIssue(BaseModel):
     risk: str
     severity: RiskLevel
     evidence_ids: list[str]
+    legal_evidence_ids: list[str] = Field(default_factory=list)
+    requires_legal_evidence: bool = False
     suggestion: str
 
     @field_validator("clause", "risk", "suggestion")
@@ -168,6 +292,14 @@ class ModelCandidateRiskIssue(BaseModel):
         normalized = [value.strip() for value in values]
         if any(not value for value in normalized):
             raise ValueError("candidate evidence IDs must not be blank")
+        return normalized
+
+    @field_validator("legal_evidence_ids")
+    @classmethod
+    def legal_evidence_ids_must_not_be_blank(cls, values: list[str]) -> list[str]:
+        normalized = [value.strip() for value in values]
+        if any(not value for value in normalized):
+            raise ValueError("legal evidence IDs must not be blank")
         return normalized
 
 
@@ -187,6 +319,8 @@ class CandidateRiskIssue(BaseModel):
     risk: str
     severity: RiskLevel
     evidence_ids: list[str]
+    legal_evidence_ids: list[str] = Field(default_factory=list)
+    requires_legal_evidence: bool = False
     suggestion: str
 
 
@@ -204,6 +338,7 @@ class IssueVerification(BaseModel):
     candidate_id: str = Field(pattern=r"^R[1-9][0-9]*$")
     status: VerificationStatus
     supported_evidence_ids: list[str]
+    supported_legal_evidence_ids: list[str] = Field(default_factory=list)
     reason_code: str
     retry_queries: list[str] = Field(default_factory=list)
 
@@ -229,8 +364,34 @@ class VerifiedRiskIssue(BaseModel):
     risk: str
     severity: RiskLevel
     evidence_ids: list[str]
-    evidence: list[ContractEvidence] = Field(min_length=1)
+    evidence: list[ContractEvidence] = Field(default_factory=list)
+    legal_evidence: list[LegalEvidence] = Field(default_factory=list)
+    legal_citations: list[LegalCitation] = Field(default_factory=list)
+    evidence_binding: RiskEvidenceBinding = Field(
+        default_factory=RiskEvidenceBinding
+    )
     suggestion: str
+
+    @model_validator(mode="after")
+    def evidence_binding_must_match_verified_evidence(self) -> VerifiedRiskIssue:
+        if not (
+            self.evidence_binding.contract_citations
+            or self.evidence_binding.legal_citations
+        ):
+            raise ValueError(
+                "verified risk requires contract evidence binding or legal evidence binding"
+            )
+        if self.evidence_binding.contract_citations != self.evidence_ids:
+            raise ValueError("contract evidence binding must match evidence IDs")
+        if len(self.evidence) != len(self.evidence_ids):
+            raise ValueError("contract evidence and IDs must have equal length")
+        if [item.evidence_id for item in self.legal_citations] != (
+            self.evidence_binding.legal_citations
+        ):
+            raise ValueError("legal citation binding must match legal citations")
+        if len(self.legal_evidence) != len(self.legal_citations):
+            raise ValueError("legal evidence and citations must have equal length")
+        return self
 
 
 class VerifiedAgentResult(BaseModel):

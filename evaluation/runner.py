@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 from urllib import error, request
 
+from .benchmark_models import BenchmarkSuiteReport
+from .benchmarking import aggregate_benchmark, build_benchmark_suite
 from .models import EvaluationCase, ExpectedResult, load_cases
 from .n2_models import (
     AUTHORIZED_CONTRACT,
@@ -21,7 +23,12 @@ from .n2_reporting import (
     build_real_report,
     write_real_report,
 )
-from .reporting import EvaluationReport, build_report, write_report
+from .reporting import (
+    EvaluationReport,
+    build_report,
+    generate_benchmark_report,
+    write_report,
+)
 from .scoring import (
     score_case,
     score_evidence_keyword_match,
@@ -190,11 +197,29 @@ def _scoring_case(case: BoundEvaluationCase) -> EvaluationCase:
     )
 
 
+RuntimeMetricsProvider = Callable[
+    [BoundEvaluationCase],
+    Mapping[str, int | float | str | None] | None,
+]
+BenchmarkObservationProvider = Callable[
+    [BoundEvaluationCase],
+    tuple[object | None, object | None] | None,
+]
+
+
 class RealEvaluationRunner:
     """Run only the three N2.3 Gold Cases against Document 18."""
 
-    def __init__(self, client: RealAgentClient) -> None:
+    def __init__(
+        self,
+        client: RealAgentClient,
+        *,
+        runtime_metrics_provider: RuntimeMetricsProvider | None = None,
+        benchmark_observation_provider: BenchmarkObservationProvider | None = None,
+    ) -> None:
         self._client = client
+        self._runtime_metrics_provider = runtime_metrics_provider
+        self._benchmark_observation_provider = benchmark_observation_provider
 
     def run(
         self,
@@ -203,6 +228,10 @@ class RealEvaluationRunner:
     ) -> RealEvaluationReport:
         bound_cases = load_selected_bound_cases(case_directory)
         scored_cases = []
+        runtime_metrics_by_case: dict[
+            str,
+            Mapping[str, int | float | str | None],
+        ] = {}
 
         # Nothing is written until every selected Agent call and score succeeds.
         for case in bound_cases:
@@ -226,7 +255,73 @@ class RealEvaluationRunner:
                     keyword_score,
                 )
             )
+            if self._runtime_metrics_provider is not None:
+                runtime_metrics = self._runtime_metrics_provider(case)
+                if runtime_metrics is not None:
+                    runtime_metrics_by_case[case.gold.case_id] = runtime_metrics
 
-        report = build_real_report(AUTHORIZED_CONTRACT, scored_cases)
+        report = build_real_report(
+            AUTHORIZED_CONTRACT,
+            scored_cases,
+            runtime_metrics_by_case,
+        )
         write_real_report(report, output_path)
+        return report
+
+    def run_benchmark(
+        self,
+        case_directory: Path,
+        output_path: Path,
+    ) -> BenchmarkSuiteReport:
+        """Run existing scoring and aggregate optional safe runtime observations."""
+
+        bound_cases = load_selected_bound_cases(case_directory)
+        scored_cases = []
+        observations: dict[str, tuple[object | None, object | None]] = {}
+
+        # As with score mode, do not write a partial report after a failed call.
+        for case in bound_cases:
+            response = self._client.evaluate(case)
+            agent_report = extract_agent_report(response)
+            scores = score_case(_scoring_case(case), agent_report)
+            page_score = score_evidence_page_match(
+                case.gold.expected.expected_pages,
+                agent_report,
+            )
+            keyword_score = score_evidence_keyword_match(
+                case.gold.expected.expected_keywords,
+                agent_report,
+            )
+            scored_cases.append(
+                (
+                    case.gold.case_id,
+                    case.gold.question,
+                    scores,
+                    page_score,
+                    keyword_score,
+                )
+            )
+            if self._benchmark_observation_provider is not None:
+                observation = self._benchmark_observation_provider(case)
+                if observation is not None:
+                    observations[case.gold.case_id] = observation
+
+        score_report = build_real_report(AUTHORIZED_CONTRACT, scored_cases)
+        benchmarks = []
+        for result in score_report.cases:
+            trace, metrics = observations.get(result.case_id, (None, None))
+            benchmarks.append(
+                aggregate_benchmark(
+                    evaluation_result=result,
+                    contract_id=AUTHORIZED_CONTRACT.contract_id,
+                    trace=trace,
+                    run_metrics=metrics,
+                    created_at=score_report.timestamp,
+                )
+            )
+        report = build_benchmark_suite(
+            benchmarks,
+            created_at=score_report.timestamp,
+        )
+        generate_benchmark_report(report, output_path)
         return report

@@ -71,6 +71,8 @@ class LegalReasoner:
                 risk=issue.risk,
                 severity=issue.severity,
                 evidence_ids=issue.evidence_ids,
+                legal_evidence_ids=issue.legal_evidence_ids,
+                requires_legal_evidence=issue.requires_legal_evidence,
                 suggestion=issue.suggestion,
             )
             for index, issue in enumerate(model_analysis.issues, start=1)
@@ -96,12 +98,25 @@ def _build_reasoner_prompt(state: AgentState) -> str:
         _format_evidence(entry.evidence_id, entry.evidence.page, entry.evidence.quote)
         for entry in state["evidence_pool"]
     )
+    legal_evidence_text = "\n\n".join(
+        (
+            f"{entry.evidence_id}\n"
+            f"{entry.evidence.law_name} {entry.evidence.article_number}\n"
+            f"{entry.evidence.content}"
+        )
+        for entry in state["legal_evidence"]
+    )
+    if not legal_evidence_text:
+        legal_evidence_text = "无已检索并核验的法律 Evidence。"
     schema = ModelCandidateAnalysis.model_json_schema()
     return (
         "你是合同证据约束下的风险候选生成器，不是最终报告生成器。\n"
-        "只能依据下方当前合同 Evidence 分析合同风险，不得使用模型记忆中的法律条文、法条编号、"
-        "司法解释、案例或监管规则作为已验证依据，也不得伪造法律 Citation。\n"
-        "每个候选只能通过 evidence_ids 引用存在的 E 编号。不得输出 candidate_id、user_id、"
+        "只能依据下方当前合同 Evidence 分析合同事实；法律结论只能依据下方 Legal Evidence，"
+        "不得使用模型记忆中的法律条文、法条编号、司法解释、案例或监管规则作为已验证依据，"
+        "也不得伪造法律 Citation。\n"
+        "每个候选必须通过 evidence_ids 引用存在的 E 编号。涉及法律规定、法条或责任依据时，"
+        "requires_legal_evidence 必须为 true，并通过 legal_evidence_ids 引用存在的 L 编号；"
+        "没有 Legal Evidence 时不得生成确定法律结论。不得输出 candidate_id、user_id、"
         "document_id、filename、page、quote 或其他证据元数据。\n"
         "如果证据不能支持合同事实，不要生成该候选。只返回 JSON 对象。\n"
         f"用户任务：{state['question']}\n"
@@ -109,6 +124,7 @@ def _build_reasoner_prompt(state: AgentState) -> str:
         f"已声明假设：{plan.assumptions}\n"
         f"Skill 规则：{state['skill_profile'].reasoner_instructions}\n"
         f"合同 Evidence：\n{evidence_text}\n"
+        f"Legal Evidence Context：\n{legal_evidence_text}\n"
         "输出必须符合以下 JSON Schema：\n"
         f"{json.dumps(schema, ensure_ascii=False)}"
     )

@@ -2,8 +2,18 @@
 
 from __future__ import annotations
 
+from app.agent_core.citation_builder import build_legal_citation_sources
+from app.agent_core.citation_validator import (
+    LegalCitationValidationError,
+    validate_legal_citations,
+)
 from app.agent_core.errors import AgentReportAdapterError
-from app.agent_core.schemas import VerifiedAgentResult
+from app.agent_core.schemas import (
+    LegalCitation,
+    LegalEvidenceEntry,
+    VerifiedAgentResult,
+    VerifiedRiskIssue,
+)
 from app.schemas.evidence import ContractEvidence
 from app.schemas.legal_report import LegalRiskIssue, LegalRiskReport, RiskLevel
 from app.skill.evidence_binding import build_sources
@@ -32,6 +42,7 @@ class AgentReportAdapter:
 
         issues: list[LegalRiskIssue] = []
         cited_evidence: list[ContractEvidence] = []
+        cited_legal_citations: list[LegalCitation] = []
         recommendations: list[str] = []
         for verified in result.issues:
             evidence = _validated_evidence(
@@ -48,6 +59,7 @@ class AgentReportAdapter:
                 )
             )
             cited_evidence.extend(evidence)
+            cited_legal_citations.extend(_validated_legal_citations(verified))
             if verified.suggestion not in recommendations:
                 recommendations.append(verified.suggestion)
 
@@ -60,8 +72,57 @@ class AgentReportAdapter:
             ),
             issues=issues,
             recommendations=recommendations,
-            sources=build_sources(cited_evidence),
+            sources=[
+                *[
+                    {"type": "contract", **source}
+                    for source in build_sources(cited_evidence)
+                ],
+                *build_legal_citation_sources(cited_legal_citations),
+            ],
         )
+
+
+def _validated_legal_citations(
+    issue: VerifiedRiskIssue,
+) -> list[LegalCitation]:
+    binding = issue.evidence_binding
+    if binding.contract_citations and binding.contract_citations != issue.evidence_ids:
+        raise AgentReportAdapterError(
+            "contract evidence binding does not match verified evidence"
+        )
+
+    if not issue.legal_evidence and not issue.legal_citations:
+        if binding.legal_citations:
+            raise AgentReportAdapterError(
+                "legal evidence binding has no trusted evidence"
+            )
+        return []
+
+    if (
+        len(binding.legal_citations) != len(issue.legal_evidence)
+        or len(issue.legal_citations) != len(issue.legal_evidence)
+    ):
+        raise AgentReportAdapterError("legal citation binding is incomplete")
+
+    entries = [
+        LegalEvidenceEntry(evidence_id=evidence_id, evidence=evidence)
+        for evidence_id, evidence in zip(
+            binding.legal_citations,
+            issue.legal_evidence,
+            strict=True,
+        )
+    ]
+    if [citation.evidence_id for citation in issue.legal_citations] != (
+        binding.legal_citations
+    ):
+        raise AgentReportAdapterError(
+            "legal citation IDs do not match evidence binding"
+        )
+    try:
+        validate_legal_citations(issue.legal_citations, entries)
+    except LegalCitationValidationError as exc:
+        raise AgentReportAdapterError("legal citation validation failed") from exc
+    return list(issue.legal_citations)
 
 
 def _validated_evidence(

@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Sequence
+from typing import Mapping, Sequence
 from uuid import uuid4
 
 from .n2_models import AuthorizedContractBinding
@@ -24,6 +24,7 @@ class RealCaseResult:
     evidence_keyword_match_score: int
     total_score: int
     status: str
+    runtime_metrics: dict[str, int | float | str | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,11 @@ class RealEvaluationReport:
 def build_real_report(
     contract: AuthorizedContractBinding,
     scored_cases: Sequence[tuple[str, str, CaseScores, int, int]],
+    runtime_metrics_by_case: Mapping[
+        str,
+        Mapping[str, int | float | str | None],
+    ]
+    | None = None,
 ) -> RealEvaluationReport:
     results = []
     for case_id, question, scores, page_score, keyword_score in scored_cases:
@@ -62,6 +68,12 @@ def build_real_report(
                 evidence_keyword_match_score=keyword_score,
                 total_score=total_score,
                 status="passed" if total_score == 5 else "failed",
+                runtime_metrics=(
+                    dict(runtime_metrics_by_case[case_id])
+                    if runtime_metrics_by_case
+                    and case_id in runtime_metrics_by_case
+                    else None
+                ),
             )
         )
     passed = sum(result.status == "passed" for result in results)

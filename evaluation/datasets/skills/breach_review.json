@@ -1,0 +1,10 @@
+{
+  "case_id": "skill-breach-review-001",
+  "skill_id": "breach_review",
+  "selection_question": "请审查合同违约责任、赔偿和违约金安排。",
+  "review_scope": "liability",
+  "input_evidence": [{"fixture_id": "breach-term-fixture", "evidence_id": "E1"}],
+  "expected_risk_types": ["breach_responsibility", "liquidated_damages"],
+  "expected_evidence_ids": ["E1"],
+  "sample_only": true
+}

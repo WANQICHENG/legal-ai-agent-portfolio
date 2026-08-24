@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from .benchmark_models import BenchmarkReport, BenchmarkSuiteReport
 from .scoring import CaseScores
 
 
@@ -57,3 +58,21 @@ def write_report(report: EvaluationReport, output_path: Path) -> None:
         json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+
+
+def generate_benchmark_report(
+    report: BenchmarkReport | BenchmarkSuiteReport,
+    output_path: Path | None = None,
+) -> Path:
+    """Write a unified report separately from the compatible score report."""
+
+    target = (
+        output_path
+        or Path(__file__).resolve().parent / "reports" / "latest_benchmark.json"
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return target

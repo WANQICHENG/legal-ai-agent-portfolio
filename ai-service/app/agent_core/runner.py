@@ -8,10 +8,24 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 from app.agent_core.errors import AgentCoreError, AgentCoreExecutionError
+from app.agent_core.execution_trace import (
+    DEFAULT_AGENT_EXECUTION_TRACE_STORE,
+    AgentExecutionTraceStore,
+    AgentRunTrace,
+)
+from app.agent_core.llm_metrics import (
+    DEFAULT_LLM_METRICS_STORE,
+    AgentRunMetrics,
+    LLMMetricsStore,
+    MetricsInstrumentedLLM,
+)
 from app.agent_core.graph import build_agent_core_graph
 from app.agent_core.nodes.evidence_collector import EvidenceCollector
 from app.agent_core.nodes.legal_reasoner import LegalReasoner
+from app.agent_core.nodes.legal_retrieval import LegalRetrievalNode
 from app.agent_core.nodes.planner import Planner
+from app.agent_core.nodes.skill_execution import SkillExecutionNode
+from app.agent_core.nodes.skill_selection import SkillSelectionNode
 from app.agent_core.nodes.verifier import SemanticVerifier
 from app.agent_core.profiles import COMMERCIAL_LEGAL_REVIEW_PROFILE
 from app.agent_core.schemas import AgentRunMode, AgentRuntimeContext, VerifiedAgentResult
@@ -24,6 +38,11 @@ from app.agent_core.tools.contract_metadata import (
 from app.agent_core.tools.registry import ToolRegistry
 from app.rag.retriever import DocumentRetriever
 from app.services.llm_service import LLMService
+from legal_knowledge.retriever import LegalRetriever
+from legal_skills.service import (
+    LegalSkillExecutionService,
+    build_default_execution_service,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +63,18 @@ class AgentCoreRunner:
         graph: AgentGraph,
         *,
         run_id_factory: Callable[[], str] | None = None,
+        execution_trace_store: AgentExecutionTraceStore | None = None,
+        llm_metrics_store: LLMMetricsStore | None = None,
     ) -> None:
         self._graph = graph
         self._run_id_factory = run_id_factory or (lambda: str(uuid4()))
+        self._llm_metrics_store = llm_metrics_store or DEFAULT_LLM_METRICS_STORE
+        self._execution_trace_store = (
+            execution_trace_store or DEFAULT_AGENT_EXECUTION_TRACE_STORE
+        )
+        self._execution_trace_store.attach_llm_metrics_store(
+            self._llm_metrics_store
+        )
 
     @classmethod
     def from_services(
@@ -54,26 +82,50 @@ class AgentCoreRunner:
         *,
         retriever: DocumentRetriever,
         llm_service: LLMService,
+        legal_retriever: LegalRetriever | None = None,
+        legal_skill_service: LegalSkillExecutionService | None = None,
         metadata_provider: MetadataProvider | None = None,
         run_id_factory: Callable[[], str] | None = None,
+        execution_trace_store: AgentExecutionTraceStore | None = None,
+        llm_metrics_store: LLMMetricsStore | None = None,
     ) -> AgentCoreRunner:
         """Wire existing Retriever, Chroma metadata, and one shared LLMService."""
 
         provider = metadata_provider or VectorStoreMetadataProvider(
             retriever.vector_store
         )
+        metrics_store = llm_metrics_store or DEFAULT_LLM_METRICS_STORE
+        trace_store = (
+            execution_trace_store or DEFAULT_AGENT_EXECUTION_TRACE_STORE
+        )
+        trace_store.attach_llm_metrics_store(metrics_store)
+        instrumented_llm = MetricsInstrumentedLLM(llm_service, metrics_store)
         registry = ToolRegistry()
         registry.register(ContractEvidenceSearchTool(retriever))
         from app.agent_core.tools.contract_metadata import ContractMetadataTool
 
         registry.register(ContractMetadataTool(provider))
+        skill_service = legal_skill_service or build_default_execution_service()
         graph = build_agent_core_graph(
-            planner=Planner(llm_service),
+            planner=Planner(instrumented_llm),
             evidence_collector=EvidenceCollector(registry),
-            legal_reasoner=LegalReasoner(llm_service),
-            verifier=SemanticVerifier(llm_service),
+            legal_reasoner=LegalReasoner(instrumented_llm),
+            verifier=SemanticVerifier(instrumented_llm),
+            legal_retrieval=(
+                LegalRetrievalNode(legal_retriever)
+                if legal_retriever is not None
+                else None
+            ),
+            skill_selection=SkillSelectionNode(),
+            skill_execution=SkillExecutionNode(skill_service),
+            execution_trace_store=trace_store,
         )
-        return cls(graph, run_id_factory=run_id_factory)
+        return cls(
+            graph,
+            run_id_factory=run_id_factory,
+            execution_trace_store=trace_store,
+            llm_metrics_store=metrics_store,
+        )
 
     async def run(
         self,
@@ -107,9 +159,14 @@ class AgentCoreRunner:
             question=question,
             skill_profile=COMMERCIAL_LEGAL_REVIEW_PROFILE,
         )
+        self._execution_trace_store.start_run(runtime.run_id)
         try:
             result = await self._graph.ainvoke(state)
+            final_result = result.get("final_result")
+            if not isinstance(final_result, VerifiedAgentResult):
+                raise AgentCoreExecutionError("Agent Core returned no verified result")
         except AgentCoreError:
+            self._execution_trace_store.finish_run(runtime.run_id, status="failed")
             logger.warning(
                 "Agent Core run failed (run_id=%s, document_id=%s, skill=%s)",
                 runtime.run_id,
@@ -118,17 +175,19 @@ class AgentCoreRunner:
             )
             raise
         except Exception as exc:
-            logger.exception(
+            self._execution_trace_store.finish_run(runtime.run_id, status="failed")
+            logger.error(
                 "Agent Core execution failed (run_id=%s, document_id=%s, skill=%s)",
                 runtime.run_id,
                 runtime.document_id,
                 runtime.skill,
             )
             raise AgentCoreExecutionError("Agent Core execution failed") from exc
+        except BaseException:
+            self._execution_trace_store.finish_run(runtime.run_id, status="failed")
+            raise
 
-        final_result = result.get("final_result")
-        if not isinstance(final_result, VerifiedAgentResult):
-            raise AgentCoreExecutionError("Agent Core returned no verified result")
+        self._execution_trace_store.finish_run(runtime.run_id, status="success")
         logger.info(
             "Agent Core run completed "
             "(run_id=%s, document_id=%s, skill=%s, mode=%s, tool_calls=%d, "
@@ -143,6 +202,12 @@ class AgentCoreRunner:
             int(result.get("retry_count", 0)),
         )
         return final_result
+
+    def get_execution_trace(self, run_id: str) -> AgentRunTrace | None:
+        return self._execution_trace_store.get(run_id)
+
+    def get_run_metrics(self, run_id: str) -> AgentRunMetrics:
+        return self._llm_metrics_store.aggregate(run_id)
 
 
 def _trusted_numeric_user_id(user_id: str | int) -> int:

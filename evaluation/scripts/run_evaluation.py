@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point for the Phase N2.2 real Agent evaluation."""
+"""CLI entry point for score and unified benchmark evaluation reports."""
 
 from __future__ import annotations
 
@@ -10,10 +10,14 @@ import sys
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-if str(REPOSITORY_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPOSITORY_ROOT))
+AI_SERVICE_ROOT = REPOSITORY_ROOT / "ai-service"
+for import_root in (REPOSITORY_ROOT, AI_SERVICE_ROOT):
+    if str(import_root) not in sys.path:
+        sys.path.insert(0, str(import_root))
 
 from evaluation.n2_models import N2CaseValidationError  # noqa: E402
+from evaluation.skill_evaluator import run_skill_benchmark  # noqa: E402
+from evaluation.skill_models import SkillEvaluationError  # noqa: E402
 from evaluation.runner import (  # noqa: E402
     AgentEvaluationError,
     BackendAgentClient,
@@ -33,12 +37,19 @@ def parse_args() -> argparse.Namespace:
         "case_directory",
         nargs="?",
         type=Path,
-        default=REPOSITORY_ROOT / "evaluation" / "datasets" / "cases",
+        default=None,
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=REPOSITORY_ROOT / "evaluation" / "reports" / "latest.json",
+        default=None,
+        help="Output path; defaults to latest.json or latest_benchmark.json.",
+    )
+    parser.add_argument(
+        "--report-mode",
+        choices=("score", "benchmark", "skill"),
+        default="score",
+        help="score and benchmark use Agent evaluation; skill is offline and deterministic.",
     )
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
     parser.add_argument("--timeout", type=float, default=180.0)
@@ -48,18 +59,40 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     try:
-        client = BackendAgentClient.from_environment(
-            base_url=args.base_url,
-            timeout_seconds=args.timeout,
-        )
-        report = RealEvaluationRunner(client).run(
-            args.case_directory,
-            args.output,
-        )
+        if args.report_mode == "skill":
+            case_directory = args.case_directory or (
+                REPOSITORY_ROOT / "evaluation" / "datasets" / "skills"
+            )
+            output_path = args.output or (
+                REPOSITORY_ROOT / "evaluation" / "reports" / "latest_skill.json"
+            )
+            report = run_skill_benchmark(case_directory, output_path)
+        else:
+            case_directory = args.case_directory or (
+                REPOSITORY_ROOT / "evaluation" / "datasets" / "cases"
+            )
+            client = BackendAgentClient.from_environment(
+                base_url=args.base_url,
+                timeout_seconds=args.timeout,
+            )
+            default_name = (
+                "latest_benchmark.json"
+                if args.report_mode == "benchmark"
+                else "latest.json"
+            )
+            output_path = args.output or (
+                REPOSITORY_ROOT / "evaluation" / "reports" / default_name
+            )
+            runner = RealEvaluationRunner(client)
+            report = (
+                runner.run_benchmark(case_directory, output_path)
+                if args.report_mode == "benchmark"
+                else runner.run(case_directory, output_path)
+            )
     except MissingEvaluationAuthenticationToken as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    except (AgentEvaluationError, N2CaseValidationError) as exc:
+    except (AgentEvaluationError, N2CaseValidationError, SkillEvaluationError) as exc:
         print(f"Evaluation failed safely: {exc}", file=sys.stderr)
         return 1
 

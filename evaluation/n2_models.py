@@ -149,6 +149,7 @@ class N2GoldCase:
 
 @dataclass(frozen=True)
 class AuthorizedContractBinding:
+    contract_id: str
     filename: str
     database_document_id: str
     vector_document_id: str
@@ -156,6 +157,7 @@ class AuthorizedContractBinding:
 
 
 AUTHORIZED_CONTRACT = AuthorizedContractBinding(
+    contract_id="citation-v1-gold-contract",
     filename="citation_v1_gold_contract.pdf",
     database_document_id="18",
     vector_document_id="a48e95df-8db3-458c-a2eb-87b6458f0801",

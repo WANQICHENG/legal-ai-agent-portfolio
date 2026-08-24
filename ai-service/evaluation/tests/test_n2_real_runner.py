@@ -118,6 +118,31 @@ def test_mock_agent_response_is_scored_and_reported(tmp_path: Path) -> None:
     )
 
 
+def test_optional_runtime_metrics_extend_report_without_changing_scores(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "latest.json"
+
+    report = RealEvaluationRunner(
+        MockAgentClient(),
+        runtime_metrics_provider=lambda case: {
+            "llm_calls": 3,
+            "tokens": 5200,
+            "duration_ms": 18000.0,
+            "estimated_cost": None,
+        },
+    ).run(CASE_DIRECTORY, output)
+
+    self_case = report.cases[0]
+    assert self_case.total_score == 5
+    assert self_case.runtime_metrics == {
+        "llm_calls": 3,
+        "tokens": 5200,
+        "duration_ms": 18000.0,
+        "estimated_cost": None,
+    }
+
+
 def test_agent_failure_does_not_generate_report(tmp_path: Path) -> None:
     output = tmp_path / "latest.json"
 

@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 
 import type {
   ContractEvidence,
+  ContractReportSource,
+  LegalReportSource,
   LegalRiskLevel,
   LegalRiskReport,
 } from '@/types/api'
@@ -37,13 +39,22 @@ const riskPresentations: Record<LegalRiskLevel, RiskPresentation> = {
 const expandedEvidence = ref<Set<string>>(new Set())
 const sourcesExpanded = ref(false)
 const overallRisk = computed(() => riskPresentations[props.report.risk_level])
-const severityDistribution = computed(() => ({
-  high: props.report.issues.filter(
-    (issue) => issue.severity === 'critical' || issue.severity === 'high',
-  ).length,
+const severityCounts = computed(() => ({
+  total: props.report.issues.length,
+  high: props.report.issues.filter((issue) => issue.severity === 'high').length,
   medium: props.report.issues.filter((issue) => issue.severity === 'medium').length,
   low: props.report.issues.filter((issue) => issue.severity === 'low').length,
 }))
+const contractSources = computed(() =>
+  props.report.sources.filter(
+    (source): source is ContractReportSource => source.type !== 'legal',
+  ),
+)
+const legalSources = computed(() =>
+  props.report.sources.filter(
+    (source): source is LegalReportSource => source.type === 'legal',
+  ),
+)
 
 function formatEvidencePage(page: number | null): string {
   if (page === null) return '页码不可用'
@@ -77,30 +88,40 @@ function toggleEvidence(evidence: ContractEvidence) {
 function canViewEvidence(evidence: ContractEvidence): boolean {
   return props.evidenceActionMessage(evidence) === ''
 }
+
+function contractSourceKey(source: ContractReportSource): string {
+  return source.document_id + ':' + (source.page ?? 'none') + ':' + source.chunk_index
+}
+
+function legalSourceKey(source: LegalReportSource): string {
+  return source.article_id ?? source.law_name + ':' + source.article_number
+}
 </script>
 
 <template>
   <div class="legal-risk-report-panel">
     <el-card
       shadow="never"
-      class="content-card overview-card"
+      class="content-card overview-card demo-risk-summary-card"
       :style="{ '--risk-color': overallRisk.color }"
     >
-      <div class="overview-layout">
-        <div class="overall-risk">
-          <p class="section-kicker">总体风险评估</p>
-          <div class="overall-risk-title">
-            <span class="risk-dot" aria-hidden="true"></span>
-            <strong>{{ overallRisk.label }}</strong>
-            <el-tag :type="overallRisk.tagType" effect="light">{{ overallRisk.code }}</el-tag>
-          </div>
-          <p>共识别 <strong>{{ report.issues.length }}</strong> 项需要关注的合同风险</p>
+      <div class="risk-summary-heading">
+        <div>
+          <p class="section-kicker">Risk Summary</p>
+          <h2>合同风险概览</h2>
         </div>
-        <div class="risk-distribution" aria-label="风险严重程度分布">
-          <div><span class="distribution-dot high"></span><span>高风险</span><strong>{{ severityDistribution.high }}</strong></div>
-          <div><span class="distribution-dot medium"></span><span>中风险</span><strong>{{ severityDistribution.medium }}</strong></div>
-          <div><span class="distribution-dot low"></span><span>低风险</span><strong>{{ severityDistribution.low }}</strong></div>
+        <div class="overall-risk-title">
+          <span class="risk-dot" aria-hidden="true"></span>
+          <strong>{{ overallRisk.label }}</strong>
+          <el-tag :type="overallRisk.tagType" effect="light">{{ overallRisk.code }}</el-tag>
         </div>
+      </div>
+      <p class="risk-summary-caption">共识别 <strong>{{ severityCounts.total }}</strong> 个潜在风险事项</p>
+      <div class="risk-stat-grid" aria-label="风险统计">
+        <div><span>风险总数</span><strong>{{ severityCounts.total }}</strong></div>
+        <div><span>高风险</span><strong>{{ severityCounts.high }}</strong></div>
+        <div><span>中风险</span><strong>{{ severityCounts.medium }}</strong></div>
+        <div><span>低风险</span><strong>{{ severityCounts.low }}</strong></div>
       </div>
     </el-card>
 
@@ -145,7 +166,7 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
           <template #header>
             <div class="issue-header">
               <div class="issue-heading-copy">
-                <span class="issue-number">风险 {{ formatRiskNumber(index) }}</span>
+                <span class="issue-number">风险 {{ formatRiskNumber(index) }} · 风险类型</span>
                 <h3>{{ issue.clause }}</h3>
               </div>
               <el-tag :type="riskPresentations[issue.severity].tagType">
@@ -155,11 +176,11 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
           </template>
           <div class="issue-content">
             <section class="report-text-block">
-              <h4>风险说明</h4>
+              <h4>风险描述</h4>
               <p>{{ issue.risk }}</p>
             </section>
             <section class="report-text-block evidence-block">
-              <h4>合同证据</h4>
+              <h4>合同来源</h4>
               <div v-if="issue.evidence.length" class="evidence-list">
                 <article
                   v-for="evidence in issue.evidence"
@@ -218,26 +239,56 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
       </div>
     </section>
 
-    <el-card v-if="report.sources.length" shadow="never" class="content-card report-section sources-section">
+    <el-card shadow="never" class="content-card report-section sources-section citation-viewer">
       <button class="sources-toggle" type="button" @click="sourcesExpanded = !sourcesExpanded">
         <span>
-          <strong>报告引用来源</strong>
-          <small>共 {{ report.sources.length }} 条已绑定来源</small>
+          <strong>引用依据</strong>
+          <small>合同依据 {{ contractSources.length }} 条 · 法律依据 {{ legalSources.length }} 条</small>
         </span>
         <span aria-hidden="true">{{ sourcesExpanded ? '−' : '+' }}</span>
       </button>
-      <div v-show="sourcesExpanded" class="source-grid">
-        <div
-          v-for="source in report.sources"
-          :key="`${source.document_id}:${source.page ?? 'none'}:${source.chunk_index}`"
-          class="source-item"
-        >
-          <span class="file-mark large" aria-hidden="true">来源</span>
-          <div>
-            <strong :title="source.filename">{{ source.filename }}</strong>
-            <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunk_index }}</p>
+      <div v-show="sourcesExpanded" class="citation-viewer-content">
+        <section class="citation-source-group">
+          <div class="citation-source-heading">
+            <h3>合同来源</h3>
+            <span>Contract Evidence</span>
           </div>
-        </div>
+          <div v-if="contractSources.length" class="source-grid">
+            <div
+              v-for="source in contractSources"
+              :key="contractSourceKey(source)"
+              class="source-item"
+            >
+              <span class="file-mark large" aria-hidden="true">合同</span>
+              <div>
+                <strong :title="source.filename">{{ source.filename }}</strong>
+                <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunk_index }}</p>
+              </div>
+            </div>
+          </div>
+          <p v-else class="empty-source">暂无可展示的合同依据</p>
+        </section>
+
+        <section class="citation-source-group legal-source-group">
+          <div class="citation-source-heading">
+            <h3>法律依据</h3>
+            <span>Legal Source</span>
+          </div>
+          <div v-if="legalSources.length" class="legal-source-list">
+            <article
+              v-for="source in legalSources"
+              :key="legalSourceKey(source)"
+              class="legal-source-item"
+            >
+              <div>
+                <strong>{{ source.law_name }}</strong>
+                <p>{{ source.article_number }} · {{ source.status }}</p>
+              </div>
+              <p class="legal-source-origin">来源：{{ source.source }}</p>
+            </article>
+          </div>
+          <p v-else class="empty-source">当前分析主要基于合同文本证据<br>未返回外部法律引用</p>
+        </section>
       </div>
     </el-card>
   </div>
@@ -309,12 +360,35 @@ function canViewEvidence(evidence: ContractEvidence): boolean {
 .sources-toggle small { color: var(--text-tertiary); font-weight: 400; }
 .source-grid { padding: 0 20px 18px; }
 
+.demo-risk-summary-card { border-top: 3px solid var(--risk-color); }
+.risk-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.risk-summary-heading h2 { margin: 5px 0 0; font-size: 20px; }
+.risk-summary-caption { margin: 14px 0 -4px; color: var(--text-secondary); font-size: 13px; }
+.risk-summary-caption strong { color: var(--text-primary); font-size: 16px; }
+.risk-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 20px; overflow: hidden; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.risk-stat-grid > div { display: grid; gap: 5px; padding: 14px 16px; }
+.risk-stat-grid > div + div { border-left: 1px solid var(--border-color); }
+.risk-stat-grid span { color: var(--text-secondary); font-size: 12px; }
+.risk-stat-grid strong { color: var(--text-primary); font-size: 24px; line-height: 1.1; }
+.citation-viewer-content { display: grid; gap: 22px; padding: 0 20px 20px; }
+.citation-source-group { display: grid; gap: 12px; }
+.citation-source-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.citation-source-heading h3 { margin: 0; font-size: 14px; }
+.citation-source-heading span, .empty-source { margin: 0; color: var(--text-tertiary); font-size: 12px; }
+.legal-source-group { padding-top: 20px; border-top: 1px solid var(--border-color); }
+.legal-source-list { display: grid; gap: 10px; }
+.legal-source-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 14px; border: 1px solid #dbe7f5; border-left: 3px solid #7da9dd; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: #fbfdff; }
+.legal-source-item strong { display: block; color: var(--text-primary); overflow-wrap: anywhere; }
+.legal-source-item p { margin: 5px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.legal-source-item .legal-source-origin { text-align: right; overflow-wrap: anywhere; }
+
 @media (max-width: 767px) {
-  .risk-distribution { grid-template-columns: 1fr; }
-  .risk-distribution > div { grid-template-columns: auto 1fr auto; padding: 12px 14px; }
-  .overview-layout { grid-template-columns: 1fr; }
-  .risk-distribution > div + div { border-top: 1px solid var(--border-color); border-left: 0; }
-  .risk-distribution strong { grid-column: 3; }
+  .risk-summary-heading { align-items: flex-start; flex-direction: column; }
+  .risk-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .risk-stat-grid > div:nth-child(3) { border-left: 0; border-top: 1px solid var(--border-color); }
+  .risk-stat-grid > div:nth-child(4) { border-top: 1px solid var(--border-color); }
+  .legal-source-item { grid-template-columns: 1fr; }
+  .legal-source-item .legal-source-origin { text-align: left; }
   .issue-header { align-items: flex-start; }
   .citation-topline { display: grid; }
   .citation-actions { justify-content: space-between; }

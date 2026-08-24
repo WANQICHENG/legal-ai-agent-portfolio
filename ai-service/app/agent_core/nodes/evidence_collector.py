@@ -95,6 +95,7 @@ class EvidenceCollector:
         ]
         return {
             "evidence_pool": evidence_pool,
+            "contract_evidence": evidence_pool,
             "next_evidence_seq": next_sequence,
             "tool_call_count": tool_call_count,
             "retry_count": retry_count,

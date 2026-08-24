@@ -1,0 +1,10 @@
+{
+  "case_id": "skill-renewal-review-001",
+  "skill_id": "renewal_review",
+  "selection_question": "请审查合同自动续期和续约通知期限。",
+  "review_scope": "renewal",
+  "input_evidence": [{"fixture_id": "renewal-term-fixture", "evidence_id": "E1"}],
+  "expected_risk_types": ["automatic_renewal", "notice_period", "termination_method"],
+  "expected_evidence_ids": ["E1"],
+  "sample_only": true
+}
