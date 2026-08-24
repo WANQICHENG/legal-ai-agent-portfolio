@@ -41,6 +41,22 @@ Contract Assistant
 The end-to-end presentation path is Frontend → Backend → AI Service → Agent Runtime → RAG → Legal Knowledge. The browser receives only product-facing reports and citations; internal prompts, traces, metrics, and credentials are never displayed.
 
 
+## Project Highlights
+
+- **Evidence-grounded legal AI**：风险结论由可追溯的合同 Evidence 约束，而非仅依赖模型记忆。
+- **Dual Retrieval**：合同事实证据与独立法律知识依据分路检索、分层表达。
+- **Evaluation Framework**：以 Gold Cases 和确定性指标支持风险、引用与结构化输出回归评测。
+- **Legal Skill Layer**：付款、续约、违约等审查维度以可加载、可验证、可评测的 Skill 分层组织。
+- **Agent Observability**：内部运行 Trace、LLM 指标与 Benchmark 数据为可靠性演进提供基础。
+
+## Demo
+
+演示流程、启动方式与用户操作步骤参见 [Demo Guide](./docs/demo/DEMO_GUIDE.md)。验收模板见 [Demo Acceptance](./docs/demo/DEMO_ACCEPTANCE.md)。
+
+## Screenshots
+
+截图计划见 [Screenshots](./docs/demo/SCREENSHOTS.md)，图片目录为 [`docs/images/`](./docs/images/)。截图将由用户后续手动添加。
+
 ## 项目目标
 
 - 上传并管理 PDF、TXT 等合同文件。
