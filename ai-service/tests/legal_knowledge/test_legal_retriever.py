@@ -130,5 +130,6 @@ def test_retriever_never_queries_contract_collection(
 
     assert results
     assert all(result.content != "DO NOT RETURN CONTRACT DATA" for result in results)
-    assert all("document_id" not in result.metadata for result in results)
+    assert all(result.metadata.get("document_id") != "forbidden" for result in results)
+    assert all("user_id" not in result.metadata for result in results)
     assert legal_store.collection_name == "legal_laws"

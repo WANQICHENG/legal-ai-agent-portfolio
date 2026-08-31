@@ -43,6 +43,7 @@ from legal_skills.service import (
     LegalSkillExecutionService,
     build_default_execution_service,
 )
+from legal_skills.runtime_context import AgentExecutionContext
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,7 @@ class AgentCoreRunner:
         document_id: str,
         question: str,
         skill: str = COMMERCIAL_LEGAL_REVIEW_PROFILE.name,
+        execution_context: AgentExecutionContext | None = None,
     ) -> VerifiedAgentResult:
         """Run with fixed system limits; callers cannot supply runtime budgets."""
 
@@ -144,8 +146,18 @@ class AgentCoreRunner:
         if not scoped_document_id:
             raise AgentCoreExecutionError("document_id is required for Agent Core")
 
+        if execution_context is not None and not isinstance(
+            execution_context, AgentExecutionContext
+        ):
+            raise AgentCoreExecutionError("execution_context is invalid")
+        run_id = (
+            execution_context.request_id
+            if execution_context is not None
+            else self._run_id_factory()
+        )
+
         runtime = AgentRuntimeContext(
-            run_id=self._run_id_factory(),
+            run_id=run_id,
             user_id=owner,
             document_id=scoped_document_id,
             skill=skill,
@@ -160,6 +172,15 @@ class AgentCoreRunner:
             skill_profile=COMMERCIAL_LEGAL_REVIEW_PROFILE,
         )
         self._execution_trace_store.start_run(runtime.run_id)
+        if execution_context is not None:
+            logger.info(
+                "AGENT_SKILL_CONTEXT run_id=%s skill_context_id=%s "
+                "skill_id=%s skill_version=%s",
+                runtime.run_id,
+                execution_context.skill_context_id,
+                execution_context.skill_id,
+                execution_context.skill_version,
+            )
         try:
             result = await self._graph.ainvoke(state)
             final_result = result.get("final_result")

@@ -1,0 +1,96 @@
+{
+  "version": "p2.5-v1",
+  "sample_only": true,
+  "cases": [
+    {
+      "case_id": "breach-liability-577",
+      "question": "违约责任如何承担",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-577"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "breach-damages-584",
+      "question": "违约造成损失时赔偿范围如何确定",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-584"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "liquidated-damages-585",
+      "question": "约定违约金过高或者过低如何处理",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-585"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "termination-conditions-563",
+      "question": "合同解除的法定条件是什么",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-563"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "termination-period-564",
+      "question": "解除权行使期限如何计算",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-564"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "payment-performance-509",
+      "question": "付款和合同义务应如何全面履行",
+      "expected_article_ids": ["cn-civil-code-2020-contract-v1-article-509"],
+      "expected_laws": ["中华人民共和国民法典"],
+      "expected_category": "contract",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "personal-data-security-51",
+      "question": "个人信息处理者应采取哪些安全保护措施",
+      "expected_article_ids": ["cn-pipl-2021-v1-article-51"],
+      "expected_laws": ["中华人民共和国个人信息保护法"],
+      "expected_category": "privacy",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "entrusted-data-security-59",
+      "question": "受托处理个人信息时有哪些数据安全义务",
+      "expected_article_ids": ["cn-pipl-2021-v1-article-59"],
+      "expected_laws": ["中华人民共和国个人信息保护法"],
+      "expected_category": "privacy",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "personal-data-processing-21",
+      "question": "个人信息委托处理应约定哪些义务",
+      "expected_article_ids": ["cn-pipl-2021-v1-article-21"],
+      "expected_laws": ["中华人民共和国个人信息保护法"],
+      "expected_category": "privacy",
+      "expected_version": "1.0",
+      "top_k": 5
+    },
+    {
+      "case_id": "data-security-duty-27",
+      "question": "数据处理者应承担哪些数据安全保护责任",
+      "expected_article_ids": ["cn-data-security-law-2021-v1-article-27"],
+      "expected_laws": ["中华人民共和国数据安全法"],
+      "expected_category": "data_security",
+      "expected_version": "1.0",
+      "top_k": 5
+    }
+  ]
+}

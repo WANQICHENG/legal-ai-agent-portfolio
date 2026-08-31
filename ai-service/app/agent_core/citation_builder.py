@@ -20,6 +20,9 @@ def build_legal_citation(entry: LegalEvidenceEntry) -> LegalCitation:
         status=entry.evidence.status,
         effective_date=entry.evidence.effective_date,
         source=entry.evidence.source,
+        version=entry.evidence.document_version,
+        source_url=entry.evidence.source_url,
+        content_hash=entry.evidence.content_hash,
     )
     validate_legal_citation(citation, [entry])
     return citation
@@ -42,5 +45,5 @@ def build_legal_citation_sources(
         if citation.citation_id in seen:
             continue
         seen.add(citation.citation_id)
-        sources.append(citation.model_dump())
+        sources.append(citation.model_dump(exclude_none=True))
     return sources

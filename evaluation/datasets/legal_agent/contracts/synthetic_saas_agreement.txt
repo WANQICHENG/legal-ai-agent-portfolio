@@ -1,0 +1,9 @@
+SAMPLE ONLY - SYNTHETIC SaaS AGREEMENT
+[PAGE 1]
+Service level: monthly availability is 99.0 percent. Service credits are the sole SLA remedy.
+[PAGE 2]
+Payment is due within 10 days. A late fee of 2 percent per month applies to overdue amounts.
+[PAGE 3]
+Liability is capped at one month of fees, including direct losses caused by service interruption.
+[PAGE 4]
+Either party may terminate for material breach. The provider processes only synthetic test data.

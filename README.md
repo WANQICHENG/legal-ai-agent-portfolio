@@ -24,6 +24,29 @@ Implemented:
 - Legal Skill Layer
 - Demo UI
 
+## v0.4 Development Checkpoint
+
+The post-v0.3 development checkpoint adds an offline deterministic Evaluation
+Foundation; versioned Chinese legal knowledge sourced from official snapshots;
+staged `legal_laws_staging` to `legal_laws` indexing; provenance validation;
+legal-aware retrieval and legal Citation validation; and a versioned scene Skill
+Registry, Resolver, and safe runtime-metadata adapter.
+
+The verified legal dataset currently contains 3 documents and 16 selected
+articles from the Civil Code, Personal Information Protection Law, and Data
+Security Law. Contract vectors remain isolated in `legal_documents`; legal
+vectors remain isolated in `legal_laws` and `legal_laws_staging`.
+
+Scene Skills `saas_contract_review:v1.0`, `nda_review:v1.0`, and
+`service_agreement_review:v1.0` are active metadata definitions. They can be
+resolved and bound to an Agent run, but they do not yet change professional
+scene-specific review behavior. Review Mode, multi-turn interaction, HITL,
+Evaluation Dashboard, and real task-progress enhancement are not implemented.
+
+Evaluation results generated from bundled predictions or synthetic fixtures
+validate the deterministic evaluation pipeline, not production DeepSeek
+accuracy.
+
 ## Demo Flow
 
 ```text

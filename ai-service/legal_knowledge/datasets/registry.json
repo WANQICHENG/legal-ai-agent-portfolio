@@ -1,12 +1,28 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "sources": [
     {
-      "id": "civil-code-contract",
-      "name": "中华人民共和国民法典合同编",
+      "id": "civil-code-contract-v1",
+      "name": "中华人民共和国民法典（合同编选定条文）",
       "status": "active",
       "articles": [
-        "laws/civil_code_contract.json"
+        "laws/verified/civil_code_contract_v1.json"
+      ]
+    },
+    {
+      "id": "personal-information-protection-law-v1",
+      "name": "中华人民共和国个人信息保护法（选定条文）",
+      "status": "active",
+      "articles": [
+        "laws/verified/personal_information_protection_law_v1.json"
+      ]
+    },
+    {
+      "id": "data-security-law-v1",
+      "name": "中华人民共和国数据安全法（选定条文）",
+      "status": "active",
+      "articles": [
+        "laws/verified/data_security_law_v1.json"
       ]
     }
   ]

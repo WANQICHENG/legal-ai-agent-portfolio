@@ -1,0 +1,32 @@
+{
+  "skill_id": "saas_contract_review",
+  "name": "SaaS Contract Review",
+  "version": "v1.0",
+  "description": "Defines the review scope for SaaS and cloud service agreements.",
+  "status": "ACTIVE",
+  "contract_types": [
+    "SaaS Agreement",
+    "Software Service Agreement",
+    "Cloud Service Agreement"
+  ],
+  "review_dimensions": [
+    "payment",
+    "sla",
+    "liability",
+    "termination",
+    "data_protection"
+  ],
+  "risk_taxonomy": [
+    "PAYMENT_RISK",
+    "SLA_RISK",
+    "LIABILITY_RISK",
+    "TERMINATION_RISK",
+    "DATA_PROTECTION_RISK"
+  ],
+  "legal_scope": [
+    "contract_law",
+    "data_protection"
+  ],
+  "workflow_template": "contract_review_v1",
+  "output_schema": "risk_report_v1"
+}

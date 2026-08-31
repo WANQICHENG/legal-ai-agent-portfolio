@@ -23,9 +23,35 @@ Completed:
 
 This release packages the completed MVP capabilities without changing the public API contract, Agent feature-flag defaults, or production reasoning behavior.
 
+## v0.4 Development Checkpoint State
+
+Development after the v0.3 release has established the following foundations:
+
+- Offline deterministic legal-agent, legal-retrieval, legal-reasoning,
+  Citation, consistency, and Skill evaluation.
+- Versioned Chinese legal knowledge with 3 official-source documents, 16
+  selected verified articles, source snapshots, SHA-256 hashes, authority,
+  dates, version, and effect status.
+- Explicit staged legal indexing from `legal_laws_staging` to `legal_laws`,
+  plus fail-closed provenance checks across document, article, vector,
+  retriever, Evidence, and Citation layers.
+- Legal-aware retrieval and legal Citation validation while contract retrieval
+  remains scoped by `user_id + document_id` in `legal_documents`.
+- Versioned scene Skill definitions, Registry, Resolver,
+  `SkillWorkflowContext`, `AgentExecutionContext`, and runtime metadata adapter
+  for `saas_contract_review:v1.0`, `nda_review:v1.0`, and
+  `service_agreement_review:v1.0`.
+
+The scene Skill integration is metadata-only at this checkpoint. It has been
+validated to leave the Agent result unchanged; professional scene-specific
+review behavior is not implemented yet. Review Mode, multi-turn, minimum HITL,
+Evaluation Dashboard, and real task-progress enhancement also remain future
+work. Deterministic fixture scores must not be described as production
+DeepSeek accuracy.
+
 ## Known Limitations
 
-- The legal dataset is currently sample_only; it is not a production legal database.
+- The verified legal dataset is intentionally small (3 documents / 16 selected articles) and is not a production legal database or an automatically updated source of current law.
 - OCR is not implemented.
 - The system is not prepared for commercial deployment or large-scale multi-tenant operation.
 - Outputs are not formal legal advice and require professional legal review.

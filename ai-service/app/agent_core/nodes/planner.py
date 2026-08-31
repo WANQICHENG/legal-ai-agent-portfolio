@@ -9,6 +9,10 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from app.agent_core.errors import AgentPlanningError
+from app.agent_core.planner_diagnostics import (
+    DEFAULT_PLANNER_VALIDATION_DIAGNOSTIC_COLLECTOR,
+    PlannerValidationDiagnosticCollector,
+)
 from app.agent_core.schemas import AgentPlan, AgentRunMode, AgentRuntimeContext, AgentSkillProfile
 from app.agent_core.tracing import observe_llm_node
 
@@ -22,8 +26,16 @@ class PlannerLLM(Protocol):
 
 
 class Planner:
-    def __init__(self, llm_service: PlannerLLM) -> None:
+    def __init__(
+        self,
+        llm_service: PlannerLLM,
+        *,
+        diagnostic_collector: PlannerValidationDiagnosticCollector | None = None,
+    ) -> None:
         self._llm_service = llm_service
+        self._diagnostic_collector = (
+            diagnostic_collector or DEFAULT_PLANNER_VALIDATION_DIAGNOSTIC_COLLECTOR
+        )
 
     async def plan(
         self,
@@ -50,10 +62,17 @@ class Planner:
                 raise
             observation.success()
             plan = AgentPlan.model_validate_json(raw)
-        except (ValidationError, ValueError, TypeError) as exc:
+        except ValidationError as exc:
+            self._diagnostic_collector.record_validation_error(exc)
+            raise AgentPlanningError("planner returned an invalid structured plan") from exc
+        except (ValueError, TypeError) as exc:
             raise AgentPlanningError("planner returned an invalid structured plan") from exc
 
-        self._validate_runtime_policy(plan, skill_profile, runtime)
+        try:
+            self._validate_runtime_policy(plan, skill_profile, runtime)
+        except AgentPlanningError as exc:
+            self._diagnostic_collector.record_policy_error(exc)
+            raise
         return self._apply_batch_defaults(plan, runtime.mode)
 
     @staticmethod

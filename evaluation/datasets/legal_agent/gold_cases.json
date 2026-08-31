@@ -1,0 +1,212 @@
+{
+  "version": "v0.4-baseline",
+  "sample_only": true,
+  "cases": [
+    {
+      "case_id": "saas_payment_001",
+      "contract_type": "saas",
+      "description": "Synthetic SaaS payment and late-fee review",
+      "contract_file": "contracts/synthetic_saas_agreement.txt",
+      "questions": [
+        {
+          "question": "分析付款风险",
+          "expected_risks": [
+            {
+              "category": "payment",
+              "severity": "high",
+              "keywords": [
+                "payment",
+                "late fee",
+                "付款"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 2,
+              "chunk_index": 1
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "saas_sla_liability_002",
+      "contract_type": "saas",
+      "description": "Synthetic SaaS SLA and liability-cap review",
+      "contract_file": "contracts/synthetic_saas_agreement.txt",
+      "questions": [
+        {
+          "question": "分析服务等级和责任限制风险",
+          "expected_risks": [
+            {
+              "category": "sla",
+              "severity": "medium",
+              "keywords": [
+                "SLA",
+                "service level"
+              ],
+              "expected_evidence": [
+                {
+                  "page": 1,
+                  "chunk_index": 0
+                }
+              ],
+              "legal_reference": [
+                "民法典"
+              ]
+            },
+            {
+              "category": "liability",
+              "severity": "high",
+              "keywords": [
+                "liability",
+                "责任限制"
+              ],
+              "expected_evidence": [
+                {
+                  "page": 3,
+                  "chunk_index": 2
+                }
+              ],
+              "legal_reference": [
+                "民法典"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 1
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "nda_confidentiality_001",
+      "contract_type": "nda",
+      "description": "Synthetic NDA confidentiality-scope review",
+      "contract_file": "contracts/synthetic_nda.txt",
+      "questions": [
+        {
+          "question": "分析保密义务风险",
+          "expected_risks": [
+            {
+              "category": "confidentiality",
+              "severity": "high",
+              "keywords": [
+                "confidential",
+                "保密"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 1,
+              "chunk_index": 0
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "nda_ip_002",
+      "contract_type": "nda",
+      "description": "Synthetic NDA intellectual-property review",
+      "contract_file": "contracts/synthetic_nda.txt",
+      "questions": [
+        {
+          "question": "分析知识产权归属风险",
+          "expected_risks": [
+            {
+              "category": "ip",
+              "severity": "high",
+              "keywords": [
+                "intellectual property",
+                "知识产权"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 2,
+              "chunk_index": 1
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "service_termination_001",
+      "contract_type": "service_agreement",
+      "description": "Synthetic service-agreement termination review",
+      "contract_file": "contracts/synthetic_service_agreement.txt",
+      "questions": [
+        {
+          "question": "分析合同解除和终止风险",
+          "expected_risks": [
+            {
+              "category": "termination",
+              "severity": "high",
+              "keywords": [
+                "termination",
+                "解除"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 2,
+              "chunk_index": 1
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "service_liability_002",
+      "contract_type": "service_agreement",
+      "description": "Synthetic service-agreement liability review",
+      "contract_file": "contracts/synthetic_service_agreement.txt",
+      "questions": [
+        {
+          "question": "分析违约责任风险",
+          "expected_risks": [
+            {
+              "category": "liability",
+              "severity": "high",
+              "keywords": [
+                "liability",
+                "违约责任"
+              ]
+            }
+          ],
+          "expected_evidence": [
+            {
+              "page": 3,
+              "chunk_index": 2
+            }
+          ],
+          "expected_legal_reference": [
+            "民法典"
+          ]
+        }
+      ]
+    }
+  ]
+}

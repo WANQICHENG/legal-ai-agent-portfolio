@@ -20,14 +20,17 @@ def test_legal_article_is_written_with_expected_metadata(
     assert set(metadata) == set(LEGAL_METADATA_FIELDS)
     assert metadata == {
         "article_id": sample_articles[0].id,
+        "document_id": sample_articles[0].document_id,
         "law_name": sample_articles[0].law_name,
         "article_number": sample_articles[0].article_number,
         "category": sample_articles[0].category,
         "status": sample_articles[0].status,
         "effective_date": sample_articles[0].effective_date,
+        "version": sample_articles[0].version,
+        "content_hash": sample_articles[0].content_hash,
+        "source_url": sample_articles[0].source_url,
         "source": sample_articles[0].source,
     }
-    assert "document_id" not in metadata
     assert "user_id" not in metadata
 
 

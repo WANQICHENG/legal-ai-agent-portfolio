@@ -108,6 +108,8 @@ def _legal_entry(sequence: int, result: LegalArticleResult) -> LegalEvidenceEntr
         evidence_id=f"L{sequence}",
         evidence=LegalEvidence(
             article_id=result.article_id,
+            document_id=_optional_metadata(metadata, "document_id"),
+            document_version=_optional_metadata(metadata, "version"),
             law_name=result.law_name,
             article_number=result.article_number,
             content=result.content,
@@ -115,6 +117,13 @@ def _legal_entry(sequence: int, result: LegalArticleResult) -> LegalEvidenceEntr
             status=str(metadata.get("status") or "unknown"),
             effective_date=str(metadata.get("effective_date") or "unknown"),
             source=str(metadata.get("source") or "unknown"),
+            source_url=_optional_metadata(metadata, "source_url"),
+            content_hash=_optional_metadata(metadata, "content_hash"),
             score=result.score,
         ),
     )
+
+
+def _optional_metadata(metadata: dict[str, str], field: str) -> str | None:
+    value = str(metadata.get(field) or "").strip()
+    return value or None

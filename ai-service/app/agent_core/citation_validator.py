@@ -27,6 +27,9 @@ def validate_legal_citation(
         "status": evidence.status,
         "effective_date": evidence.effective_date,
         "source": evidence.source,
+        "version": evidence.document_version,
+        "source_url": evidence.source_url,
+        "content_hash": evidence.content_hash,
     }
     for field, expected_value in expected.items():
         if getattr(citation, field) != expected_value:

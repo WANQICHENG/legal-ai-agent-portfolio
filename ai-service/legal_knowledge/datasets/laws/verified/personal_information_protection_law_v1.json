@@ -1,0 +1,70 @@
+{
+  "dataset_id": "personal-information-protection-law-v1",
+  "version": "1.0",
+  "sample_only": false,
+  "documents": [
+    {
+      "id": "cn-pipl-2021-v1",
+      "title": "中华人民共和国个人信息保护法（选定条文）",
+      "document_type": "LAW",
+      "document_number": "中华人民共和国主席令第九十一号",
+      "issuing_authority": "第十三届全国人民代表大会常务委员会",
+      "jurisdiction": "CN",
+      "promulgation_date": "2021-08-20",
+      "effective_date": "2021-11-01",
+      "expiry_date": null,
+      "status": "EFFECTIVE",
+      "source_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "source_snapshot": "snapshots/personal_information_protection_law_v1.txt",
+      "content_hash": "bdc854f259e5a9b8dd4e7814b8d58458effc0a38799dd331e2d63957b0a0c0de",
+      "version": "1.0"
+    }
+  ],
+  "articles": [
+    {
+      "id": "cn-pipl-2021-v1-article-21",
+      "document_id": "cn-pipl-2021-v1",
+      "law_name": "中华人民共和国个人信息保护法",
+      "article_number": "第二十一条",
+      "article_title": "委托处理个人信息",
+      "content": "个人信息处理者委托处理个人信息的，应当与受托人约定委托处理的目的、期限、处理方式、个人信息的种类、保护措施以及双方的权利和义务等，并对受托人的个人信息处理活动进行监督。\n受托人应当按照约定处理个人信息，不得超出约定的处理目的、处理方式等处理个人信息；委托合同不生效、无效、被撤销或者终止的，受托人应当将个人信息返还个人信息处理者或者予以删除，不得保留。\n未经个人信息处理者同意，受托人不得转委托他人处理个人信息。",
+      "category": "privacy",
+      "status": "active",
+      "effective_date": "2021-11-01",
+      "version": "1.0",
+      "content_hash": "f6d603349419f87b05e53adedec4a030a78e8fd2f86448dd1bb0b3a857f6d472",
+      "source_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    },
+    {
+      "id": "cn-pipl-2021-v1-article-51",
+      "document_id": "cn-pipl-2021-v1",
+      "law_name": "中华人民共和国个人信息保护法",
+      "article_number": "第五十一条",
+      "article_title": "个人信息处理者安全保护义务",
+      "content": "个人信息处理者应当根据个人信息的处理目的、处理方式、个人信息的种类以及对个人权益的影响、可能存在的安全风险等，采取下列措施确保个人信息处理活动符合法律、行政法规的规定，并防止未经授权的访问以及个人信息泄露、篡改、丢失：\n（一）制定内部管理制度和操作规程；\n（二）对个人信息实行分类管理；\n（三）采取相应的加密、去标识化等安全技术措施；\n（四）合理确定个人信息处理的操作权限，并定期对从业人员进行安全教育和培训；\n（五）制定并组织实施个人信息安全事件应急预案；\n（六）法律、行政法规规定的其他措施。",
+      "category": "privacy",
+      "status": "active",
+      "effective_date": "2021-11-01",
+      "version": "1.0",
+      "content_hash": "9e751fa22713ba13c74c283e3bef56d78fe6089fc342b7928403fdb2769c75a1",
+      "source_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    },
+    {
+      "id": "cn-pipl-2021-v1-article-59",
+      "document_id": "cn-pipl-2021-v1",
+      "law_name": "中华人民共和国个人信息保护法",
+      "article_number": "第五十九条",
+      "article_title": "受托人的安全保护义务",
+      "content": "接受委托处理个人信息的受托人，应当依照本法和有关法律、行政法规的规定，采取必要措施保障所处理的个人信息的安全，并协助个人信息处理者履行本法规定的义务。",
+      "category": "privacy",
+      "status": "active",
+      "effective_date": "2021-11-01",
+      "version": "1.0",
+      "content_hash": "bd004bd7d27fb9bc9a98d85bd20652c4c26ed64b6c83d1c4967ecf16c3c7c75a",
+      "source_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    }
+  ]
+}

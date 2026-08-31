@@ -1,6 +1,8 @@
-# Sample law files
+# Law dataset files
 
 `civil_code_contract.json` 仅含少量合同编示例片段，用于 N4.1 的加载和校验测试，不是完整《中华人民共和国民法典》数据集，也不能作为未经核验的法律意见依据。
+
+`verified/` 保存 P2.4.1 从官方来源核验的选定条文。其来源、版本、快照和哈希规则见上级目录 `README.md` 与 `catalog.json`；这些文件仍只是有限范围 Dataset，不代表法律全集。
 
 新增正式数据前必须：
 

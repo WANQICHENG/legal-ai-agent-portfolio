@@ -1,0 +1,131 @@
+{
+  "dataset_version": "p2.6-v1",
+  "knowledge_version": "1.0",
+  "generated_at": "2026-08-31T01:38:49.116682+00:00",
+  "cases": 4,
+  "metrics": {
+    "retrieval": {
+      "article_recall_at_k": 1.0,
+      "authority_recall": 1.0,
+      "precision": 1.0,
+      "wrong_authority_rate": 0.0
+    },
+    "citation": {
+      "citation_integrity": 1.0,
+      "authority_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "source_accuracy": 1.0,
+      "hash_accuracy": 1.0
+    },
+    "reasoning": {
+      "grounding_score": 1.0,
+      "unsupported_claim_rate": 0.0,
+      "severity_accuracy": 1.0
+    },
+    "consistency": {
+      "authority_set_similarity": 1.0
+    }
+  },
+  "results": [
+    {
+      "case_id": "legal-agent-payment-001",
+      "status": "success",
+      "retrieval": {
+        "article_recall_at_k": 1.0,
+        "authority_recall": 1.0,
+        "precision": 1.0,
+        "wrong_authority_rate": 0.0
+      },
+      "citation": {
+        "citation_integrity": 1.0,
+        "authority_accuracy": 1.0,
+        "version_accuracy": 1.0,
+        "source_accuracy": 1.0,
+        "hash_accuracy": 1.0
+      },
+      "reasoning": {
+        "grounding_score": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "severity_accuracy": 1.0
+      },
+      "consistency": {
+        "authority_set_similarity": 1.0
+      }
+    },
+    {
+      "case_id": "legal-agent-termination-001",
+      "status": "success",
+      "retrieval": {
+        "article_recall_at_k": 1.0,
+        "authority_recall": 1.0,
+        "precision": 1.0,
+        "wrong_authority_rate": 0.0
+      },
+      "citation": {
+        "citation_integrity": 1.0,
+        "authority_accuracy": 1.0,
+        "version_accuracy": 1.0,
+        "source_accuracy": 1.0,
+        "hash_accuracy": 1.0
+      },
+      "reasoning": {
+        "grounding_score": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "severity_accuracy": 1.0
+      },
+      "consistency": {
+        "authority_set_similarity": 1.0
+      }
+    },
+    {
+      "case_id": "legal-agent-breach-001",
+      "status": "success",
+      "retrieval": {
+        "article_recall_at_k": 1.0,
+        "authority_recall": 1.0,
+        "precision": 1.0,
+        "wrong_authority_rate": 0.0
+      },
+      "citation": {
+        "citation_integrity": 1.0,
+        "authority_accuracy": 1.0,
+        "version_accuracy": 1.0,
+        "source_accuracy": 1.0,
+        "hash_accuracy": 1.0
+      },
+      "reasoning": {
+        "grounding_score": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "severity_accuracy": 1.0
+      },
+      "consistency": {
+        "authority_set_similarity": 1.0
+      }
+    },
+    {
+      "case_id": "legal-agent-data-protection-001",
+      "status": "success",
+      "retrieval": {
+        "article_recall_at_k": 1.0,
+        "authority_recall": 1.0,
+        "precision": 1.0,
+        "wrong_authority_rate": 0.0
+      },
+      "citation": {
+        "citation_integrity": 1.0,
+        "authority_accuracy": 1.0,
+        "version_accuracy": 1.0,
+        "source_accuracy": 1.0,
+        "hash_accuracy": 1.0
+      },
+      "reasoning": {
+        "grounding_score": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "severity_accuracy": 1.0
+      },
+      "consistency": {
+        "authority_set_similarity": 1.0
+      }
+    }
+  ]
+}

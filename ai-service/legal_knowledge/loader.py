@@ -6,9 +6,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .models import LegalArticle
+from .models import LegalArticle, LegalDocument
 from .registry import REGISTRY_PATH, SAMPLE_CIVIL_CODE_PATH
-from .validator import validate_dataset, validate_registry
+from .validator import (
+    validate_dataset,
+    validate_documents,
+    validate_registry,
+)
 
 
 class LegalKnowledgeLoadError(ValueError):
@@ -23,6 +27,13 @@ def load_registry(path: Path = REGISTRY_PATH) -> dict[str, object]:
 def load_articles(path: Path = SAMPLE_CIVIL_CODE_PATH) -> tuple[LegalArticle, ...]:
     payload = _load_json(path)
     return validate_dataset(payload)
+
+
+def load_documents(
+    path: Path = SAMPLE_CIVIL_CODE_PATH,
+) -> tuple[LegalDocument, ...]:
+    payload = _load_json(path)
+    return validate_documents(payload)
 
 
 def _load_json(path: Path) -> dict[str, Any]:

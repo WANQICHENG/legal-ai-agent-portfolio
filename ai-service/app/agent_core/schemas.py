@@ -123,6 +123,8 @@ class LegalEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     article_id: str
+    document_id: str | None = None
+    document_version: str | None = None
     law_name: str
     article_number: str
     content: str
@@ -130,6 +132,8 @@ class LegalEvidence(BaseModel):
     status: Literal["active", "repealed", "unknown"]
     effective_date: str
     source: str
+    source_url: str | None = None
+    content_hash: str | None = None
     score: float
 
     @field_validator(
@@ -147,6 +151,48 @@ class LegalEvidence(BaseModel):
         if not normalized:
             raise ValueError("legal evidence fields must not be blank")
         return normalized
+
+    @field_validator(
+        "document_id",
+        "document_version",
+        "source_url",
+        "content_hash",
+    )
+    @classmethod
+    def optional_provenance_must_not_be_blank(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("legal evidence provenance must not be blank")
+        return normalized
+
+    @field_validator("document_version")
+    @classmethod
+    def evidence_version_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and re.fullmatch(
+            r"[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?",
+            value,
+        ) is None:
+            raise ValueError("legal evidence version is invalid")
+        return value
+
+    @field_validator("source_url")
+    @classmethod
+    def evidence_source_url_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(("http://", "https://")):
+            raise ValueError("legal evidence source_url is invalid")
+        return value
+
+    @field_validator("content_hash")
+    @classmethod
+    def evidence_hash_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and re.fullmatch(r"[0-9a-f]{64}", value) is None:
+            raise ValueError("legal evidence content_hash is invalid")
+        return value
 
 
 class LegalEvidenceEntry(BaseModel):
@@ -170,6 +216,9 @@ class LegalCitation(BaseModel):
     status: Literal["active", "repealed", "unknown"]
     effective_date: str
     source: str
+    version: str | None = None
+    source_url: str | None = None
+    content_hash: str | None = None
 
     @field_validator(
         "article_id",
@@ -184,6 +233,43 @@ class LegalCitation(BaseModel):
         if not normalized:
             raise ValueError("legal citation fields must not be blank")
         return normalized
+
+    @field_validator("version", "source_url", "content_hash")
+    @classmethod
+    def citation_provenance_must_not_be_blank(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("legal citation provenance must not be blank")
+        return normalized
+
+    @field_validator("version")
+    @classmethod
+    def citation_version_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and re.fullmatch(
+            r"[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?",
+            value,
+        ) is None:
+            raise ValueError("legal citation version is invalid")
+        return value
+
+    @field_validator("source_url")
+    @classmethod
+    def citation_source_url_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(("http://", "https://")):
+            raise ValueError("legal citation source_url is invalid")
+        return value
+
+    @field_validator("content_hash")
+    @classmethod
+    def citation_hash_must_be_valid(cls, value: str | None) -> str | None:
+        if value is not None and re.fullmatch(r"[0-9a-f]{64}", value) is None:
+            raise ValueError("legal citation content_hash is invalid")
+        return value
 
 
 class RiskEvidenceBinding(BaseModel):

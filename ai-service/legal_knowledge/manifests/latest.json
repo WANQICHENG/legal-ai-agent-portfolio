@@ -1,0 +1,12 @@
+{
+  "build_time": "2026-08-25T07:42:10.198877+00:00",
+  "collection": "legal_laws",
+  "dataset_version": "1.0",
+  "dimension": 384,
+  "document_count": 3,
+  "embedding_model": "all-MiniLM-L6-v2",
+  "source_count": 16,
+  "staging_collection": "legal_laws_staging",
+  "status": "SUCCESS",
+  "vector_count": 16
+}

@@ -1,40 +1,70 @@
 {
-  "dataset_id": "civil-code-contract-sample-v1",
-  "version": "1.0",
+  "dataset_id": "civil-code-contract-sample-v2",
+  "version": "2.0",
   "sample_only": true,
+  "documents": [
+    {
+      "id": "civil-code-contract-document-sample-v1",
+      "title": "中华人民共和国民法典合同编（sample-only fixture）",
+      "document_type": "law",
+      "document_number": "sample-only-civil-code-contract",
+      "issuing_authority": "全国人民代表大会（sample-only fixture metadata）",
+      "jurisdiction": "CN",
+      "promulgation_date": "2020-05-28",
+      "effective_date": "2021-01-01",
+      "expiry_date": null,
+      "status": "EFFECTIVE",
+      "source_url": "https://example.invalid/legal/civil-code-contract-sample-v1",
+      "source_snapshot": "sample-only fixture; must be checked against an official current source before use",
+      "content_hash": "64b87be9d5aba37e96ef394f65ecad32785e689bb2bed300c21b3cfcce81f002",
+      "version": "1.0"
+    }
+  ],
   "articles": [
     {
       "id": "civil-code-article-509",
+      "document_id": "civil-code-contract-document-sample-v1",
       "law_name": "中华人民共和国民法典",
       "article_number": "第五百零九条",
-      "title": "合同履行原则",
+      "article_title": "合同履行原则",
       "content": "当事人应当按照约定全面履行自己的义务。",
       "category": "contract",
       "status": "active",
       "effective_date": "2021-01-01",
-      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+      "version": "1.0",
+      "content_hash": "0ac6648013b54a3bc174516a4c4a12216053afd666168e6e207f6b3182c26b1b",
+      "source_url": "https://example.invalid/legal/civil-code-contract-sample-v1#article-509",
+      "source": "sample-only fixture；投入使用前必须对照官方现行文本人工核验"
     },
     {
       "id": "civil-code-article-562",
+      "document_id": "civil-code-contract-document-sample-v1",
       "law_name": "中华人民共和国民法典",
       "article_number": "第五百六十二条",
-      "title": "合同约定解除",
+      "article_title": "合同约定解除",
       "content": "当事人协商一致，可以解除合同。",
       "category": "contract",
       "status": "active",
       "effective_date": "2021-01-01",
-      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+      "version": "1.0",
+      "content_hash": "7a02cd8e4e778277fb7cda4407c0644bccaec19e0835c24dd984cd9264ffb18a",
+      "source_url": "https://example.invalid/legal/civil-code-contract-sample-v1#article-562",
+      "source": "sample-only fixture；投入使用前必须对照官方现行文本人工核验"
     },
     {
       "id": "civil-code-article-577",
+      "document_id": "civil-code-contract-document-sample-v1",
       "law_name": "中华人民共和国民法典",
       "article_number": "第五百七十七条",
-      "title": "违约责任",
+      "article_title": "违约责任",
       "content": "当事人一方不履行合同义务或者履行合同义务不符合约定的，应当承担继续履行、采取补救措施或者赔偿损失等违约责任。",
       "category": "contract",
       "status": "active",
       "effective_date": "2021-01-01",
-      "source": "全国人大公开法律文本；sample-only fixture，投入使用前必须对照官方现行文本人工核验"
+      "version": "1.0",
+      "content_hash": "63830fce1ceaa48f33111eed528495103eb3515ebb5795ccd33bab0119fe6ed2",
+      "source_url": "https://example.invalid/legal/civil-code-contract-sample-v1#article-577",
+      "source": "sample-only fixture；投入使用前必须对照官方现行文本人工核验"
     }
   ]
 }
