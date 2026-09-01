@@ -12,20 +12,33 @@
   "review_dimensions": [
     "payment",
     "sla",
+    "auto_renewal",
+    "service_suspension",
     "liability",
+    "indemnity",
+    "intellectual_property",
+    "data_protection",
     "termination",
-    "data_protection"
+    "data_return_or_deletion",
+    "dispute"
   ],
   "risk_taxonomy": [
     "PAYMENT_RISK",
     "SLA_RISK",
+    "AUTO_RENEWAL_RISK",
+    "SERVICE_SUSPENSION_RISK",
     "LIABILITY_RISK",
+    "INDEMNITY_RISK",
+    "INTELLECTUAL_PROPERTY_RISK",
+    "DATA_PROTECTION_RISK",
     "TERMINATION_RISK",
-    "DATA_PROTECTION_RISK"
+    "DATA_EXIT_RISK",
+    "DISPUTE_RISK"
   ],
   "legal_scope": [
-    "contract_law",
-    "data_protection"
+    "civil_code_contract",
+    "personal_information_protection",
+    "data_security"
   ],
   "workflow_template": "contract_review_v1",
   "output_schema": "risk_report_v1"

@@ -34,6 +34,7 @@ class Scenario:
     question: str
     clause: str
     risk: str
+    risk_category: str
     quote: str
     page: int
 
@@ -45,6 +46,7 @@ SCENARIOS = (
         question="Review payment, liability, and termination risks.",
         clause="Payment and liability",
         risk="Payment timing and liability allocation require revision.",
+        risk_category="PAYMENT_RISK",
         quote="Payment is due in 90 days and liability is uncapped.",
         page=2,
     ),
@@ -54,6 +56,7 @@ SCENARIOS = (
         question="Review confidentiality and intellectual property risks.",
         clause="Confidentiality and intellectual property",
         risk="The confidentiality scope and IP allocation require revision.",
+        risk_category="CONFIDENTIALITY_OBLIGATION_RISK",
         quote="Confidential information includes all materials without exceptions.",
         page=3,
     ),
@@ -63,6 +66,7 @@ SCENARIOS = (
         question="Review breach and termination risks.",
         clause="Breach and termination",
         risk="The breach remedy and termination mechanism require revision.",
+        risk_category="TERMINATION_RISK",
         quote="Either party may terminate immediately without a cure period.",
         page=4,
     ),
@@ -73,7 +77,9 @@ class SequenceLLM:
     def __init__(self, responses: list[dict[str, object]]) -> None:
         self._responses = list(responses)
 
-    async def chat_json(self, _: str) -> str:
+    async def chat_json(
+        self, _: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         return json.dumps(self._responses.pop(0))
 
 
@@ -112,6 +118,7 @@ class FakeLegalRetriever:
         *,
         category: str | None = None,
         status: str | None = None,
+        law_scope: tuple[str, ...] = (),
     ) -> list[LegalArticleResult]:
         assert query
         assert top_k == 5
@@ -188,6 +195,7 @@ def _reasoner_response(scenario: Scenario) -> dict[str, object]:
                 "legal_evidence_ids": ["L1"],
                 "requires_legal_evidence": True,
                 "suggestion": "Clarify the clause and allocate obligations expressly.",
+                "risk_category": scenario.risk_category,
             }
         ]
     }

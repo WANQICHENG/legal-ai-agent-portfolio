@@ -1,0 +1,148 @@
+{
+  "version": "p3.8-v1",
+  "sample_only": true,
+  "cases": [
+    {
+      "case_id": "review-saas-comprehensive",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "comprehensive",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-party-a",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "party_a",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "party_a",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-party-b",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "party_b",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "party_b",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-clause-liability",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "clause_focused",
+      "mode_version": "v1.0",
+      "focus_dimensions": ["liability"],
+      "expected_effective_dimensions": ["liability"],
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-nda-comprehensive",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "mode_id": "comprehensive",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-nda-party-a",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "mode_id": "party_a",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "party_a",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-nda-party-b",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "mode_id": "party_b",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "party_b",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-service-comprehensive",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "mode_id": "comprehensive",
+      "mode_version": "v1.0",
+      "expected_effective_dimensions": "ALL",
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-service-clause-liability",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "mode_id": "clause_focused",
+      "mode_version": "v1.0",
+      "focus_dimensions": ["liability"],
+      "expected_effective_dimensions": ["liability"],
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-custom-mapped",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "custom",
+      "mode_version": "v1.0",
+      "custom_topics": ["数据处理责任", "服务退出后的数据删除"],
+      "expected_effective_dimensions": ["data_protection", "termination", "data_return_or_deletion"],
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-custom-unmapped",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "custom",
+      "mode_version": "v1.0",
+      "custom_topics": ["仅核对商业措辞一致性"],
+      "expected_effective_dimensions": [],
+      "expected_perspective": "neutral",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-saas-invalid-focus",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "mode_id": "clause_focused",
+      "mode_version": "v1.0",
+      "focus_dimensions": ["confidentiality"],
+      "expected_error": "INVALID_FOCUS_DIMENSION",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-clause-focus-required",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "mode_id": "clause_focused",
+      "mode_version": "v1.0",
+      "expected_error": "FOCUS_DIMENSIONS_REQUIRED",
+      "sample_only": true
+    },
+    {
+      "case_id": "review-custom-topics-required",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "mode_id": "custom",
+      "mode_version": "v1.0",
+      "expected_error": "CUSTOM_TOPICS_REQUIRED",
+      "sample_only": true
+    }
+  ]
+}

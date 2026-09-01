@@ -9,21 +9,34 @@
     "Confidentiality Agreement"
   ],
   "review_dimensions": [
-    "confidentiality",
-    "disclosure",
-    "ip",
-    "duration"
+    "definition_of_confidential_information",
+    "confidentiality_obligation",
+    "permitted_use",
+    "permitted_disclosure",
+    "exceptions",
+    "intellectual_property",
+    "duration",
+    "return_or_destruction",
+    "breach",
+    "remedies",
+    "dispute"
   ],
   "risk_taxonomy": [
-    "CONFIDENTIALITY_RISK",
-    "DISCLOSURE_RISK",
-    "IP_RISK",
-    "DURATION_RISK"
+    "CONFIDENTIAL_INFORMATION_DEFINITION_RISK",
+    "CONFIDENTIALITY_OBLIGATION_RISK",
+    "PERMITTED_USE_RISK",
+    "PERMITTED_DISCLOSURE_RISK",
+    "EXCEPTIONS_RISK",
+    "INTELLECTUAL_PROPERTY_RISK",
+    "DURATION_RISK",
+    "RETURN_OR_DESTRUCTION_RISK",
+    "BREACH_RISK",
+    "REMEDIES_RISK",
+    "DISPUTE_RISK"
   ],
   "legal_scope": [
-    "contract_law",
-    "confidentiality",
-    "ip"
+    "civil_code_contract",
+    "personal_information_protection"
   ],
   "workflow_template": "contract_review_v1",
   "output_schema": "risk_report_v1"

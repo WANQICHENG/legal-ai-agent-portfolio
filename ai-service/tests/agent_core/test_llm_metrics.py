@@ -5,16 +5,25 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock
 
+import httpx
+from openai import APITimeoutError
+
 from app.agent_core.execution_trace import AgentExecutionTraceStore
 from app.agent_core.llm_metrics import (
     LLMCallMetric,
     LLMMetricsStore,
     MetricsInstrumentedLLM,
+    last_llm_response_envelope,
     llm_metric_context,
 )
 from app.agent_core.model_costs import ModelCostCalculator, ModelCostRate
 from app.core.config import Settings
-from app.services.llm_service import LLMJSONResponse, LLMService
+from app.observability.llm_response_envelope import LLMResponseEnvelopeDiagnostic
+from app.services.llm_service import (
+    LLMJSONResponse,
+    LLMService,
+    LLMServiceError,
+)
 
 SENSITIVE_PROMPT = "SENSITIVE_PROMPT_AND_CONTRACT_TEXT"
 SENSITIVE_EVIDENCE = "SENSITIVE_EVIDENCE_QUOTE"
@@ -28,10 +37,14 @@ class MetadataLLM:
     def __init__(self, responses: list[LLMJSONResponse]) -> None:
         self._responses = list(responses)
 
-    async def chat_json_with_metadata(self, message: str) -> LLMJSONResponse:
+    async def chat_json_with_metadata(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> LLMJSONResponse:
         return self._responses.pop(0)
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         raise AssertionError("metadata-aware path should be used")
 
 
@@ -56,7 +69,34 @@ class FailingLLM:
     def __init__(self) -> None:
         self.failure = RuntimeError(SENSITIVE_ERROR)
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
+        raise self.failure
+
+
+class ReadTimeoutFailingLLM:
+    model_name = "deepseek-v4-flash"
+
+    def __init__(self) -> None:
+        self.calls = 0
+        request = httpx.Request(
+            "POST", "https://api.deepseek.com/chat/completions"
+        )
+        root = httpx.ReadTimeout("safe", request=request)
+        sdk_error = APITimeoutError(request=request)
+        sdk_error.__cause__ = root
+        self.failure = LLMServiceError("safe")
+        self.failure.__cause__ = sdk_error
+
+    async def chat_json(
+        self,
+        message: str,
+        *,
+        max_tokens: int = 4096,
+        timeout_seconds: float = 60.0,
+    ) -> str:
+        self.calls += 1
         raise self.failure
 
 
@@ -89,6 +129,30 @@ class LLMMetricsTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(metric.success)
         self.assertIsNone(metric.error_category)
 
+    async def test_safe_response_envelope_is_available_to_current_node(self) -> None:
+        envelope = LLMResponseEnvelopeDiagnostic(
+            choice_count=1, first_choice_present=True, message_present=True,
+            content_field_present=True, content_present=True, content_length=2,
+            content_type="str", finish_reason="length", usage_present=True,
+            input_tokens=10, output_tokens=20, total_tokens=30,
+            response_model="deepseek-chat", provider="deepseek", duration_ms=1.0,
+            reasoning_content_present=False, reasoning_content_length=None,
+            tool_calls_present=False, tool_call_count=None, refusal_present=False,
+            refusal_length=None, request_id="req_safe", empty_response_subtype=None,
+        )
+        llm = MetricsInstrumentedLLM(
+            MetadataLLM([LLMJSONResponse("{}", "deepseek-chat", 10, 20, 30, envelope)]),
+            LLMMetricsStore(),
+        )
+
+        with llm_metric_context("run-envelope", "legal_reasoner"):
+            await llm.chat_json(SENSITIVE_PROMPT)
+            observed = last_llm_response_envelope()
+
+        self.assertIs(observed, envelope)
+        self.assertEqual(observed.finish_reason, "length")
+        self.assertEqual(observed.output_tokens, 20)
+
     async def test_missing_usage_metadata_is_recorded_as_none(self) -> None:
         store = LLMMetricsStore()
         llm = MetricsInstrumentedLLM(NoUsageLLM(), store)
@@ -116,6 +180,29 @@ class LLMMetricsTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(metric.success)
         self.assertEqual(metric.error_category, "UNKNOWN")
         self.assertIsNone(metric.total_tokens)
+
+    async def test_read_timeout_records_safe_stage_without_retry(self) -> None:
+        store = LLMMetricsStore()
+        delegate = ReadTimeoutFailingLLM()
+        llm = MetricsInstrumentedLLM(delegate, store)
+
+        with self.assertRaises(LLMServiceError):
+            with llm_metric_context("run-read-timeout", "legal_reasoner"):
+                await llm.chat_json(
+                    SENSITIVE_PROMPT,
+                    max_tokens=8192,
+                    timeout_seconds=90.0,
+                )
+
+        self.assertEqual(delegate.calls, 1)
+        metric = store.aggregate("run-read-timeout").node_metrics[0]
+        self.assertEqual(metric.error_category, "TIMEOUT")
+        self.assertEqual(metric.configured_max_output_tokens, 8192)
+        self.assertEqual(metric.configured_timeout_ms, 90000)
+        self.assertEqual(metric.timeout_stage, "read")
+        self.assertEqual(metric.timeout_type, "ReadTimeout")
+        self.assertIsNone(metric.output_tokens)
+        self.assertNotIn(SENSITIVE_PROMPT, repr(metric))
 
     async def test_metrics_contain_neither_prompt_nor_evidence(self) -> None:
         store = LLMMetricsStore()
@@ -155,6 +242,12 @@ class LLMMetricsTest(unittest.IsolatedAsyncioTestCase):
                 "total_tokens",
                 "success",
                 "error_category",
+                "configured_max_output_tokens",
+                "finish_reason",
+                "output_budget_utilization",
+                "configured_timeout_ms",
+                "timeout_stage",
+                "timeout_type",
             },
         )
 
@@ -219,6 +312,126 @@ class LLMMetricsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(metadata.output_tokens, 79)
         self.assertEqual(metadata.total_tokens, 400)
         self.assertEqual(metadata.model_name, "deepseek-chat")
+        self.assertEqual(
+            service._client.chat.completions.create.await_args.kwargs["max_tokens"],
+            4096,
+        )
+        self.assertEqual(
+            service._client.chat.completions.create.await_args.kwargs["timeout"],
+            60.0,
+        )
+
+    async def test_explicit_output_budget_is_forwarded_and_observed(self) -> None:
+        service = LLMService(
+            Settings(
+                deepseek_api_key="test-key",
+                deepseek_base_url="https://example.test",
+                deepseek_model="deepseek-v4-flash",
+            )
+        )
+        service._client.chat.completions.create = AsyncMock(
+            return_value=SimpleNamespace(
+                model="deepseek-v4-flash",
+                usage=SimpleNamespace(
+                    prompt_tokens=100, completion_tokens=2048, total_tokens=2148
+                ),
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content="{}"),
+                    )
+                ],
+            )
+        )
+
+        metadata = await service.chat_json_with_metadata(
+            "return JSON", max_tokens=8192, timeout_seconds=90.0
+        )
+
+        self.assertEqual(
+            service._client.chat.completions.create.await_args.kwargs["max_tokens"],
+            8192,
+        )
+        self.assertEqual(metadata.configured_max_output_tokens, 8192)
+        self.assertEqual(metadata.configured_timeout_ms, 90000)
+        self.assertEqual(
+            service._client.chat.completions.create.await_args.kwargs["timeout"],
+            90.0,
+        )
+        self.assertEqual(
+            service._client.chat.completions.create.await_count, 1
+        )
+        self.assertIsNotNone(metadata.response_envelope)
+        assert metadata.response_envelope is not None
+        self.assertEqual(
+            metadata.response_envelope.configured_max_output_tokens, 8192
+        )
+        self.assertEqual(metadata.response_envelope.configured_timeout_ms, 90000)
+        self.assertEqual(metadata.response_envelope.finish_reason, "stop")
+        self.assertEqual(metadata.response_envelope.output_budget_utilization, 0.25)
+
+    async def test_metrics_record_explicit_budget_and_utilization(self) -> None:
+        store = LLMMetricsStore()
+        llm = MetricsInstrumentedLLM(
+            MetadataLLM(
+                [
+                    LLMJSONResponse(
+                        content="{}",
+                        model_name="deepseek-v4-flash",
+                        input_tokens=100,
+                        output_tokens=4096,
+                        total_tokens=4196,
+                        configured_max_output_tokens=8192,
+                        configured_timeout_ms=90000,
+                    )
+                ]
+            ),
+            store,
+        )
+
+        with llm_metric_context("run-budget", "legal_reasoner"):
+            await llm.chat_json(
+                SENSITIVE_PROMPT, max_tokens=8192, timeout_seconds=90.0
+            )
+
+        metric = store.aggregate("run-budget").node_metrics[0]
+        self.assertEqual(metric.configured_max_output_tokens, 8192)
+        self.assertEqual(metric.output_tokens, 4096)
+        self.assertEqual(metric.output_budget_utilization, 0.5)
+        self.assertEqual(metric.configured_timeout_ms, 90000)
+
+    async def test_unbounded_or_invalid_output_budget_is_rejected(self) -> None:
+        service = LLMService(
+            Settings(
+                deepseek_api_key="test-key",
+                deepseek_base_url="https://example.test",
+                deepseek_model="deepseek-v4-flash",
+            )
+        )
+
+        for invalid in (None, 0, -1, True):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    await service.chat_json_with_metadata(
+                        "return JSON", max_tokens=invalid  # type: ignore[arg-type]
+                    )
+
+    async def test_unbounded_or_excessive_timeout_is_rejected(self) -> None:
+        service = LLMService(
+            Settings(
+                deepseek_api_key="test-key",
+                deepseek_base_url="https://example.test",
+                deepseek_model="deepseek-v4-flash",
+            )
+        )
+
+        for invalid in (None, 0, -1, float("inf"), 600, True):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    await service.chat_json_with_metadata(
+                        "return JSON",
+                        timeout_seconds=invalid,  # type: ignore[arg-type]
+                    )
 
     def test_cost_calculator_uses_explicit_model_configuration(self) -> None:
         calculator = ModelCostCalculator(

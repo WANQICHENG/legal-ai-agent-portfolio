@@ -42,12 +42,30 @@ Development after the v0.3 release has established the following foundations:
   for `saas_contract_review:v1.0`, `nda_review:v1.0`, and
   `service_agreement_review:v1.0`.
 
-The scene Skill integration is metadata-only at this checkpoint. It has been
-validated to leave the Agent result unchanged; professional scene-specific
-review behavior is not implemented yet. Review Mode, multi-turn, minimum HITL,
-Evaluation Dashboard, and real task-progress enhancement also remain future
-work. Deterministic fixture scores must not be described as production
-DeepSeek accuracy.
+Phase P3.7 activates immutable professional behavior policies for the three
+existing scene Skills. The policies deterministically influence contract
+retrieval topics, legal retrieval scope, allowed risk taxonomy, and
+recommendation focus while preserving the existing Graph, Evidence binding,
+Legal Citation provenance, Verifier, and runtime budgets.
+
+Phase P3.8 adds an independent internal Review Mode layer with Comprehensive,
+Party A, Party B, Clause Focused, and bounded Custom modes. Scene Skill and
+Review Mode remain separately versioned explicit trusted inputs. Their
+immutable composition can preserve or narrow Skill dimensions but cannot
+expand legal scope, risk taxonomy, Evidence, Citation, or provenance controls.
+At the P3.8 checkpoint, the frontend, Spring backend, public API, database,
+Agent Graph, Citation Builder, and Verifier remained unchanged. Multi-turn,
+minimum HITL, Evaluation Dashboard, API/UI mode selection, and real
+task-progress enhancement remained future work. Deterministic fixture scores validate configuration behavior and
+must not be described as production DeepSeek or legal accuracy.
+
+Phase P3 finalizes the Professional Legal Skill Workflow across the product API
+and UI: scene-specific review, Party perspective review, Clause-focused review,
+structured primary risk categories, Evidence-grounded reasoning, and verified
+legal citations. Focused output remains constrained by trusted Skill and Review
+Mode policy, while legal claims fail closed without retrieved and verified Legal
+Evidence. Validated on finite acceptance scenarios; not production-scale
+reliability evidence.
 
 ## Known Limitations
 

@@ -49,6 +49,7 @@ class AgentReportAdapter:
                 verified.evidence,
                 expected_document_id=document_id,
             )
+            legal_citations = _validated_legal_citations(verified)
             issues.append(
                 LegalRiskIssue(
                     clause=verified.clause,
@@ -56,10 +57,15 @@ class AgentReportAdapter:
                     severity=verified.severity,
                     evidence=evidence,
                     suggestion=verified.suggestion,
+                    risk_category=verified.risk_category,
+                    requires_legal_evidence=verified.requires_legal_evidence,
+                    legal_citation_ids=[
+                        citation.citation_id for citation in legal_citations
+                    ],
                 )
             )
             cited_evidence.extend(evidence)
-            cited_legal_citations.extend(_validated_legal_citations(verified))
+            cited_legal_citations.extend(legal_citations)
             if verified.suggestion not in recommendations:
                 recommendations.append(verified.suggestion)
 

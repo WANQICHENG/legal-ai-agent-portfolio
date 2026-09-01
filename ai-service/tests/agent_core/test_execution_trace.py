@@ -24,7 +24,9 @@ class ScriptedLLM:
     def __init__(self, responses: list[dict[str, object] | BaseException]) -> None:
         self._responses = list(responses)
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         response = self._responses.pop(0)
         if isinstance(response, BaseException):
             raise response
@@ -83,6 +85,7 @@ def reasoner_response() -> dict[str, object]:
                 "severity": "medium",
                 "evidence_ids": ["E1"],
                 "suggestion": "建议缩短付款期限",
+                "risk_category": "PAYMENT_RISK",
             }
         ]
     }

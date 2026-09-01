@@ -68,7 +68,9 @@ class RecordingLLM:
         self.response = response
         self.messages: list[str] = []
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.messages.append(message)
         return json.dumps(self.response, ensure_ascii=False)
 
@@ -233,6 +235,7 @@ class LegalCitationVerifierTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(issue.evidence_binding.legal_citations, ["L1"])
         self.assertEqual(issue.legal_citations[0].citation_id, "LC1")
         self.assertEqual(issue.legal_citations[0].evidence_id, "L1")
+        self.assertTrue(issue.requires_legal_evidence)
 
     async def test_contract_only_risk_remains_supported(self) -> None:
         state = verifier_state(include_legal=False, legal_ids=[])
@@ -262,6 +265,7 @@ class LegalCitationVerifierTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(issue.evidence_binding.contract_citations, ["E1"])
         self.assertEqual(issue.evidence_binding.legal_citations, [])
         self.assertEqual(issue.legal_citations, [])
+        self.assertFalse(issue.requires_legal_evidence)
 
 
 class LegalCitationReportAdapterTest(unittest.TestCase):
@@ -287,6 +291,8 @@ class LegalCitationReportAdapterTest(unittest.TestCase):
                         legal_citations=["L1"],
                     ),
                     suggestion="建议明确付款义务。",
+                    risk_category="PAYMENT_RISK",
+                    requires_legal_evidence=True,
                 )
             ],
         )
@@ -303,6 +309,9 @@ class LegalCitationReportAdapterTest(unittest.TestCase):
         self.assertEqual(report.sources[1]["article_number"], "第五百零九条")
         self.assertNotIn("content", report.sources[1])
         self.assertNotIn("evidence_binding", report.issues[0].model_dump())
+        self.assertEqual(report.issues[0].risk_category, "PAYMENT_RISK")
+        self.assertTrue(report.issues[0].requires_legal_evidence)
+        self.assertEqual(report.issues[0].legal_citation_ids, ["LC1"])
 
     def test_report_rejects_forged_legal_article_number(self) -> None:
         entry = legal_entry()

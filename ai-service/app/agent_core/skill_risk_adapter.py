@@ -91,6 +91,8 @@ class SkillRiskEvaluationAdapter:
                         legal_citations=legal_ids,
                     ),
                     suggestion="建议结合已绑定证据进行专业复核。",
+                    risk_category=risk_item.risk_category,
+                    requires_legal_evidence=bool(legal_ids),
                 )
             )
         return issues

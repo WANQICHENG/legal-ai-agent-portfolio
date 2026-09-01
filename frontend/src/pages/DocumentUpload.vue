@@ -1,16 +1,40 @@
 <script setup lang="ts">
 import axios from 'axios'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type UploadFile, type UploadFiles } from 'element-plus'
 
-import { uploadDocument } from '@/api/documents'
+import { getReviewOptions, uploadDocument } from '@/api/documents'
 import AppShell from '@/components/AppShell.vue'
+import type {
+  ReviewModeId,
+  ReviewOptions,
+  SceneSkillId,
+} from '@/types/api'
 
 const router = useRouter()
 const selectedFile = ref<File>()
-const skill = ref('commercial-legal.review')
+const reviewOptions = ref<ReviewOptions>()
+const selectedSkillId = ref<SceneSkillId>('generic')
+const reviewMode = ref<ReviewModeId>('comprehensive')
+const focusDimensions = ref<string[]>([])
+const customReviewText = ref('')
 const loading = ref(false)
+const optionsLoading = ref(false)
+
+const selectedSkill = computed(() =>
+  reviewOptions.value?.skills.find((item) => item.id === selectedSkillId.value),
+)
+const availableReviewModes = computed(() => {
+  const modes = reviewOptions.value?.review_modes ?? []
+  return selectedSkillId.value === 'generic'
+    ? modes.filter((item) => item.id === 'comprehensive')
+    : modes
+})
+const selectedReviewMode = computed(() =>
+  availableReviewModes.value.find((item) => item.id === reviewMode.value),
+)
+const focusOptions = computed(() => selectedSkill.value?.review_dimensions ?? [])
 
 const fileTypeLabel = computed(() => {
   if (!selectedFile.value) return '-'
@@ -19,15 +43,43 @@ const fileTypeLabel = computed(() => {
   return selectedFile.value.name.split('.').pop()?.toUpperCase() || '文件'
 })
 
+watch(selectedSkillId, () => {
+  const allowed = new Set(focusOptions.value.map((item) => item.id))
+  focusDimensions.value = focusDimensions.value.filter((item) => allowed.has(item))
+  customReviewText.value = ''
+  if (selectedSkillId.value === 'generic') {
+    reviewMode.value = 'comprehensive'
+  }
+})
+
+watch(reviewMode, (mode) => {
+  if (mode !== 'clause_focused') focusDimensions.value = []
+  if (mode !== 'custom') customReviewText.value = ''
+})
+
+onMounted(async () => {
+  optionsLoading.value = true
+  try {
+    reviewOptions.value = await getReviewOptions()
+    if (!reviewOptions.value.skills.some((item) => item.id === selectedSkillId.value)) {
+      selectedSkillId.value = reviewOptions.value.skills[0]?.id ?? 'generic'
+    }
+  } catch (error: unknown) {
+    ElMessage.error(getErrorMessage(error, '无法加载审查配置'))
+  } finally {
+    optionsLoading.value = false
+  }
+})
+
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function getErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<{ message?: string }>(error)) return '上传失败'
-  return error.response?.data?.message || '上传失败'
+function getErrorMessage(error: unknown, fallback = '上传失败'): string {
+  if (!axios.isAxiosError<{ message?: string }>(error)) return fallback
+  return error.response?.data?.message || fallback
 }
 
 function handleChange(uploadFile: UploadFile, _uploadFiles: UploadFiles) {
@@ -43,9 +95,29 @@ async function submit() {
     ElMessage.warning('请选择 PDF 或 TXT 文件')
     return
   }
+  if (!reviewOptions.value || !selectedSkill.value || !selectedReviewMode.value) {
+    ElMessage.warning('审查配置尚未加载完成')
+    return
+  }
+  if (reviewMode.value === 'clause_focused' && focusDimensions.value.length === 0) {
+    ElMessage.warning('请选择至少一个需要重点审查的条款类型。')
+    return
+  }
+  const customTopic = customReviewText.value.trim()
+  if (reviewMode.value === 'custom' && !customTopic) {
+    ElMessage.warning('请输入需要重点关注的审查内容。')
+    return
+  }
   loading.value = true
   try {
-    const task = await uploadDocument(selectedFile.value, skill.value)
+    const task = await uploadDocument(selectedFile.value, {
+      skillId: selectedSkillId.value,
+      reviewMode: reviewMode.value,
+      focusDimensions: reviewMode.value === 'clause_focused'
+        ? focusDimensions.value
+        : [],
+      customTopics: reviewMode.value === 'custom' ? [customTopic] : [],
+    })
     ElMessage.success('上传成功，分析任务已创建')
     await router.push(`/tasks/${task.taskId}`)
   } catch (error: unknown) {
@@ -111,14 +183,71 @@ async function submit() {
         <el-divider />
 
         <el-form label-position="top">
-          <el-form-item label="审查类型">
-            <el-select v-model="skill" class="full-width" :disabled="loading">
-              <el-option label="合同综合审查" value="commercial-legal.review" />
+          <el-form-item label="合同类型">
+            <el-select
+              v-model="selectedSkillId"
+              class="full-width"
+              :disabled="loading || optionsLoading"
+              placeholder="请选择合同类型"
+            >
+              <el-option
+                v-for="option in reviewOptions?.skills ?? []"
+                :key="option.id"
+                :label="option.label"
+                :value="option.id"
+              />
             </el-select>
           </el-form-item>
+
+          <el-form-item label="审查模式">
+            <el-select
+              v-model="reviewMode"
+              class="full-width"
+              :disabled="loading || optionsLoading"
+              placeholder="请选择审查模式"
+            >
+              <el-option
+                v-for="option in availableReviewModes"
+                :key="option.id"
+                :label="option.label"
+                :value="option.id"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item
+            v-if="reviewMode === 'clause_focused'"
+            label="重点关注"
+            class="focus-form-item"
+          >
+            <el-checkbox-group v-model="focusDimensions" class="focus-dimensions">
+              <el-checkbox
+                v-for="dimension in focusOptions"
+                :key="dimension.id"
+                :value="dimension.id"
+                border
+              >
+                {{ dimension.label }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </el-form-item>
+
+          <el-form-item v-if="reviewMode === 'custom'" label="自定义关注内容">
+            <el-input
+              v-model="customReviewText"
+              type="textarea"
+              :rows="3"
+              maxlength="120"
+              show-word-limit
+              resize="vertical"
+              placeholder="请输入需要重点关注的审查内容"
+              :disabled="loading"
+            />
+          </el-form-item>
+
           <div class="review-description">
-            <strong>合同综合审查</strong>
-            <p>识别合同条款中的潜在风险，并生成结构化审查报告与修改建议。</p>
+            <strong>{{ selectedReviewMode?.label ?? '审查配置' }}</strong>
+            <p>{{ selectedReviewMode?.description ?? '正在加载可用审查配置。' }}</p>
           </div>
           <el-alert
             class="legal-notice"
@@ -132,7 +261,7 @@ async function submit() {
             type="primary"
             size="large"
             :loading="loading"
-            :disabled="!selectedFile || loading"
+            :disabled="!selectedFile || !reviewOptions || loading || optionsLoading"
             @click="submit"
           >
             开始 AI 审查

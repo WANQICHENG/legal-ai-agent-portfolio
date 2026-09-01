@@ -21,9 +21,22 @@ class FakeLLM:
     def __init__(self, response: dict[str, object] | str) -> None:
         self.response = response
         self.messages: list[str] = []
+        self.max_tokens_seen: list[int] = []
+        self.timeout_seconds_seen: list[float] = []
+        self.thinking_modes_seen: list[str | None] = []
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self,
+        message: str,
+        *,
+        max_tokens: int = 4096,
+        timeout_seconds: float = 60.0,
+        thinking_mode: str | None = None,
+    ) -> str:
         self.messages.append(message)
+        self.max_tokens_seen.append(max_tokens)
+        self.timeout_seconds_seen.append(timeout_seconds)
+        self.thinking_modes_seen.append(thinking_mode)
         if isinstance(self.response, str):
             return self.response
         return json.dumps(self.response, ensure_ascii=False)
@@ -75,10 +88,16 @@ def model_issue(*, evidence_ids: list[str] | None = None) -> dict[str, object]:
         "severity": "medium",
         "evidence_ids": evidence_ids if evidence_ids is not None else ["E1"],
         "suggestion": "协商缩短付款期限",
+        "risk_category": "PAYMENT_RISK",
     }
 
 
 class LegalReasonerTest(unittest.IsolatedAsyncioTestCase):
+    def test_model_schema_requires_primary_risk_category(self) -> None:
+        required = ModelCandidateRiskIssue.model_json_schema()["required"]
+
+        self.assertIn("risk_category", required)
+
     async def test_numbered_evidence_is_injected_and_runtime_assigns_candidate_ids(self) -> None:
         llm = FakeLLM({"issues": [model_issue(), model_issue()]})
 
@@ -91,6 +110,9 @@ class LegalReasonerTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("甲方应当在收到发票后九十日内付款。", llm.messages[0])
         self.assertIn("只能依据", llm.messages[0])
         self.assertNotIn("doc-A", llm.messages[0])
+        self.assertEqual(llm.max_tokens_seen, [8192])
+        self.assertEqual(llm.timeout_seconds_seen, [90.0])
+        self.assertEqual(llm.thinking_modes_seen, ["disabled"])
 
     async def test_empty_evidence_does_not_call_llm(self) -> None:
         llm = FakeLLM({"issues": [model_issue()]})

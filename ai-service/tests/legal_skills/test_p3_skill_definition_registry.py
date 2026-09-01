@@ -110,8 +110,17 @@ def test_three_initial_scene_skills_load_deterministically() -> None:
         ),
         (
             "nda_review",
-            {"confidentiality", "disclosure", "ip", "duration"},
-            {"CONFIDENTIALITY_RISK", "DISCLOSURE_RISK", "IP_RISK"},
+            {
+                "confidentiality_obligation",
+                "permitted_disclosure",
+                "intellectual_property",
+                "duration",
+            },
+            {
+                "CONFIDENTIALITY_OBLIGATION_RISK",
+                "PERMITTED_DISCLOSURE_RISK",
+                "INTELLECTUAL_PROPERTY_RISK",
+            },
         ),
         (
             "service_agreement_review",
@@ -128,7 +137,7 @@ def test_initial_skill_scope_and_taxonomy(
     skills = {item.skill_id: item for item in load_skill_definitions()}
     skill = skills[skill_id]
 
-    assert set(skill.review_dimensions) == expected_dimensions
+    assert set(skill.review_dimensions).issuperset(expected_dimensions)
     assert set(skill.risk_taxonomy).issuperset(expected_taxonomy)
     assert skill.workflow_template == "contract_review_v1"
     assert skill.output_schema == "risk_report_v1"

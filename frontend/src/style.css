@@ -107,6 +107,9 @@ h2 { color: var(--text-primary); }
 .review-description { margin: -2px 0 18px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: #fafbfc; }
 .review-description strong { font-size: 14px; }
 .review-description p { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+.focus-dimensions { display: flex; flex-wrap: wrap; gap: 10px; }
+.focus-dimensions .el-checkbox { margin-right: 0; }
+.focus-form-item .el-form-item__content { display: block; }
 .legal-notice { margin: 18px 0; }
 .submit-review-button { width: 100%; }
 .upload-guide { padding: 24px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface); }

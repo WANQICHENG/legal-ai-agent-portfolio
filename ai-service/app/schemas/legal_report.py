@@ -16,6 +16,9 @@ class LegalRiskIssue(BaseModel):
     severity: RiskLevel
     evidence: list[ContractEvidence] = Field(min_length=1)
     suggestion: str = Field(min_length=1)
+    risk_category: str | None = None
+    requires_legal_evidence: bool | None = None
+    legal_citation_ids: list[str] = Field(default_factory=list)
 
     @field_validator("clause", "risk", "suggestion")
     @classmethod

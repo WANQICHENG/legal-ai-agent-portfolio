@@ -17,7 +17,9 @@ class FakeLLM:
     def __init__(self, response: dict[str, object]) -> None:
         self._response = response
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         return json.dumps(self._response)
 
 

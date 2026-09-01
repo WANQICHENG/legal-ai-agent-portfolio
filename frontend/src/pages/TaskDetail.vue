@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 
-import { listDocuments } from '@/api/documents'
+import { getReviewOptions, listDocuments } from '@/api/documents'
 import { getTask } from '@/api/tasks'
 import AgentWorkspace from '@/components/AgentWorkspace.vue'
 import AppShell from '@/components/AppShell.vue'
@@ -14,6 +14,8 @@ import type {
   ContractEvidence,
   DocumentItem,
   ReportSource,
+  ReviewConfigurationMetadata,
+  ReviewOptions,
   LegalRiskIssue,
   LegalRiskLevel,
   LegalRiskReport,
@@ -37,6 +39,7 @@ interface TimelineStage {
 const props = defineProps<{ id: string }>()
 const route = useRoute()
 const task = ref<AnalysisTask>()
+const reviewOptions = ref<ReviewOptions>()
 const loading = ref(false)
 const currentDocument = ref<DocumentItem>()
 const documentContextLoading = ref(false)
@@ -63,6 +66,27 @@ const statusPresentation = computed<StatusPresentation>(() => (
   task.value ? statusPresentations[task.value.status] : { label: '加载中', type: 'info' }
 ))
 const report = computed<LegalRiskReport | null>(() => parseReport(task.value?.result))
+const reviewConfiguration = computed<ReviewConfigurationMetadata | null>(
+  () => parseReviewConfiguration(task.value?.result),
+)
+const reviewPresentation = computed(() => {
+  const configuration = reviewConfiguration.value
+  const options = reviewOptions.value
+  if (!configuration || !options) return null
+  const skill = options.skills.find((item) => item.id === configuration.skill_id)
+  const mode = options.review_modes.find((item) => item.id === configuration.review_mode)
+  if (!skill || !mode) return null
+  const labels = new Map(
+    skill.review_dimensions.map((item) => [item.id, item.label]),
+  )
+  return {
+    skillLabel: skill.label,
+    modeLabel: mode.label,
+    focusLabels: configuration.focus_dimensions
+      .map((item) => labels.get(item))
+      .filter((item): item is string => Boolean(item)),
+  }
+})
 const analysisTimeline = computed<TimelineStage[]>(() => {
   const status = task.value?.status
   const completeCount = status === 'SUCCESS' ? reviewStages.length : 1
@@ -80,6 +104,34 @@ const isPdfDocument = computed(() => currentDocument.value?.filename.toLowerCase
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseReviewConfiguration(
+  rawResult: string | null | undefined,
+): ReviewConfigurationMetadata | null {
+  if (!rawResult) return null
+  try {
+    const parsed: unknown = JSON.parse(rawResult)
+    if (!isRecord(parsed) || !isRecord(parsed.review_configuration)) return null
+    const configuration = parsed.review_configuration
+    const skillId = readString(configuration, 'skill_id')
+    const reviewMode = readString(configuration, 'review_mode')
+    const focusDimensions = Array.isArray(configuration.focus_dimensions)
+      ? configuration.focus_dimensions.filter((value): value is string => typeof value === 'string')
+      : []
+    const customTopicCount = readNonNegativeInteger(configuration, 'custom_topic_count')
+    if (!skillId || !reviewMode || customTopicCount === null) {
+      return null
+    }
+    return {
+      skill_id: skillId as ReviewConfigurationMetadata['skill_id'],
+      review_mode: reviewMode as ReviewConfigurationMetadata['review_mode'],
+      focus_dimensions: focusDimensions,
+      custom_topic_count: customTopicCount,
+    }
+  } catch {
+    return null
+  }
 }
 
 function readString(record: Record<string, unknown>, key: string, fallback = ''): string {
@@ -314,6 +366,14 @@ async function loadDocumentContext() {
   }
 }
 
+async function loadReviewOptions() {
+  try {
+    reviewOptions.value = await getReviewOptions()
+  } catch {
+    reviewOptions.value = undefined
+  }
+}
+
 function stopPolling() {
   if (timer !== undefined) window.clearTimeout(timer)
   timer = undefined
@@ -339,6 +399,7 @@ async function loadTask() {
 onMounted(() => {
   void loadTask()
   void loadDocumentContext()
+  void loadReviewOptions()
 })
 onBeforeUnmount(stopPolling)
 </script>
@@ -364,7 +425,15 @@ onBeforeUnmount(stopPolling)
             <div class="task-meta">
               <span>记录 #{{ id }}</span>
               <span>{{ isPdfDocument ? 'PDF' : '合同文件' }}</span>
-              <span>合同审查</span>
+              <span v-if="reviewPresentation">{{ reviewPresentation.skillLabel }}</span>
+              <span v-if="reviewPresentation">{{ reviewPresentation.modeLabel }}</span>
+              <span
+                v-if="reviewPresentation?.focusLabels.length"
+                :title="reviewPresentation.focusLabels.join(' / ')"
+              >
+                {{ reviewPresentation.focusLabels.join(' / ') }}
+              </span>
+              <span v-if="!reviewPresentation">合同审查</span>
             </div>
           </div>
           <el-tag v-if="task" class="task-status" :type="statusPresentation.type" effect="light" size="large">

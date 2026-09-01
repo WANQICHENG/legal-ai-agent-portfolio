@@ -33,6 +33,113 @@ class ReviewDimension(StrEnum):
     OTHER = "other"
 
 
+class AgentProfessionalPolicy(BaseModel):
+    """Minimal trusted professional configuration consumed by Agent nodes."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skill_id: str
+    skill_version: str
+    policy_version: str
+    review_dimensions: tuple[str, ...]
+    risk_taxonomy: tuple[str, ...]
+    contract_retrieval_scope: tuple[str, ...]
+    legal_retrieval_scope: tuple[str, ...]
+    required_review_topics: tuple[str, ...]
+    recommendation_policy: tuple[str, ...]
+    legal_basis_insufficient_allowed: bool = True
+
+    @field_validator(
+        "skill_id",
+        "skill_version",
+        "policy_version",
+    )
+    @classmethod
+    def professional_identifiers_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("professional policy identifiers must not be blank")
+        return normalized
+
+    @field_validator(
+        "review_dimensions",
+        "risk_taxonomy",
+        "contract_retrieval_scope",
+        "legal_retrieval_scope",
+        "required_review_topics",
+        "recommendation_policy",
+    )
+    @classmethod
+    def professional_scopes_must_be_unique(
+        cls,
+        values: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        if not values or any(not value.strip() for value in values):
+            raise ValueError("professional policy scopes must be non-empty")
+        if len(values) != len(set(values)):
+            raise ValueError("professional policy scopes must be unique")
+        return values
+
+
+class AgentReviewExecutionPolicy(BaseModel):
+    """Minimal trusted Skill + Review Mode composition consumed by Agent nodes."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skill_id: str
+    skill_version: str
+    review_mode: Literal[
+        "comprehensive", "party_a", "party_b", "clause_focused", "custom"
+    ]
+    review_mode_version: str
+    perspective: Literal["neutral", "party_a", "party_b"]
+    effective_review_dimensions: tuple[str, ...]
+    effective_risk_taxonomy: tuple[str, ...]
+    contract_retrieval_scope: tuple[str, ...]
+    legal_scope: tuple[str, ...]
+    recommendation_focus: tuple[str, ...]
+    authorized_recommendation_policy: tuple[str, ...]
+    custom_topics: tuple[str, ...] = ()
+
+    @field_validator("skill_id", "skill_version", "review_mode_version")
+    @classmethod
+    def review_identifiers_must_not_be_blank(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("review policy identifiers must not be blank")
+        return normalized
+
+    @field_validator(
+        "effective_review_dimensions",
+        "effective_risk_taxonomy",
+        "contract_retrieval_scope",
+        "legal_scope",
+        "recommendation_focus",
+        "authorized_recommendation_policy",
+        "custom_topics",
+    )
+    @classmethod
+    def review_policy_values_must_be_unique(
+        cls,
+        values: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        if any(not value.strip() for value in values):
+            raise ValueError("review policy values must not be blank")
+        if len(values) != len(set(values)):
+            raise ValueError("review policy values must be unique")
+        return values
+
+    @model_validator(mode="after")
+    def required_review_policy_values(self) -> "AgentReviewExecutionPolicy":
+        if not self.legal_scope:
+            raise ValueError("review legal scope must not be empty")
+        if not self.recommendation_focus:
+            raise ValueError("review recommendation focus must not be empty")
+        if not self.authorized_recommendation_policy:
+            raise ValueError("authorized recommendation policy must not be empty")
+        return self
+
+
 class AgentRuntimeContext(BaseModel):
     """Immutable values injected by the trusted application boundary."""
 
@@ -46,6 +153,8 @@ class AgentRuntimeContext(BaseModel):
     max_retries: int = Field(default=1, ge=0)
     max_tool_calls: int = Field(default=8, ge=1)
     max_evidence: int = Field(default=20, ge=1)
+    professional_policy: AgentProfessionalPolicy | None = None
+    review_execution_policy: AgentReviewExecutionPolicy | None = None
 
     @field_validator("run_id", "document_id", "skill")
     @classmethod
@@ -351,20 +460,42 @@ class ToolExecutionResult(BaseModel):
     result_count: int = Field(ge=0)
 
 
+MAX_REASONER_ISSUES = 8
+MAX_REASONER_CLAUSE_CHARS = 80
+MAX_REASONER_SUMMARY_CHARS = 240
+MAX_REASONER_SUGGESTION_CHARS = 160
+MAX_REASONER_EVIDENCE_IDS = 8
+MAX_REASONER_LEGAL_EVIDENCE_IDS = 4
+ReasonerEvidenceId = Annotated[str, Field(min_length=1, max_length=12)]
+
+
 class ModelCandidateRiskIssue(BaseModel):
     """LLM-owned risk fields that can only refer to system evidence IDs."""
 
     model_config = ConfigDict(extra="forbid")
 
-    clause: str
-    risk: str
+    clause: str = Field(max_length=MAX_REASONER_CLAUSE_CHARS)
+    risk: str = Field(
+        max_length=MAX_REASONER_SUMMARY_CHARS,
+        description="Concise reasoning summary; do not repeat evidence text.",
+    )
     severity: RiskLevel
-    evidence_ids: list[str]
-    legal_evidence_ids: list[str] = Field(default_factory=list)
+    evidence_ids: list[ReasonerEvidenceId] = Field(
+        max_length=MAX_REASONER_EVIDENCE_IDS
+    )
+    legal_evidence_ids: list[ReasonerEvidenceId] = Field(
+        default_factory=list,
+        max_length=MAX_REASONER_LEGAL_EVIDENCE_IDS,
+    )
     requires_legal_evidence: bool = False
-    suggestion: str
+    suggestion: str = Field(max_length=MAX_REASONER_SUGGESTION_CHARS)
+    risk_category: str = Field(max_length=64)
+    recommendation_focus: str = Field(
+        default="evidence_remediation",
+        max_length=64,
+    )
 
-    @field_validator("clause", "risk", "suggestion")
+    @field_validator("clause", "risk", "suggestion", "risk_category", "recommendation_focus")
     @classmethod
     def candidate_text_must_not_be_blank(cls, value: str) -> str:
         normalized = value.strip()
@@ -392,7 +523,7 @@ class ModelCandidateRiskIssue(BaseModel):
 class ModelCandidateAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    issues: list[ModelCandidateRiskIssue]
+    issues: list[ModelCandidateRiskIssue] = Field(max_length=MAX_REASONER_ISSUES)
 
 
 class CandidateRiskIssue(BaseModel):
@@ -408,6 +539,8 @@ class CandidateRiskIssue(BaseModel):
     legal_evidence_ids: list[str] = Field(default_factory=list)
     requires_legal_evidence: bool = False
     suggestion: str
+    risk_category: str = "OTHER_RELEVANT_RISK"
+    recommendation_focus: str = "evidence_remediation"
 
 
 class VerificationStatus(StrEnum):
@@ -457,6 +590,8 @@ class VerifiedRiskIssue(BaseModel):
         default_factory=RiskEvidenceBinding
     )
     suggestion: str
+    risk_category: str | None = None
+    requires_legal_evidence: bool = False
 
     @model_validator(mode="after")
     def evidence_binding_must_match_verified_evidence(self) -> VerifiedRiskIssue:
@@ -477,6 +612,8 @@ class VerifiedRiskIssue(BaseModel):
             raise ValueError("legal citation binding must match legal citations")
         if len(self.legal_evidence) != len(self.legal_citations):
             raise ValueError("legal evidence and citations must have equal length")
+        if self.requires_legal_evidence and not self.legal_citations:
+            raise ValueError("verified legal claim requires a legal citation")
         return self
 
 

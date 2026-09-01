@@ -23,6 +23,7 @@ from app.skill.evidence_binding import build_sources
 from app.skill.executor import SkillExecutionResult
 from app.skill.models import SkillDefinition
 from legal_knowledge.retriever import LegalRetriever
+from legal_skills.runtime_context import AgentExecutionContext
 from legal_knowledge.vector_store import LegalVectorStore
 
 logger = logging.getLogger(__name__)
@@ -92,12 +93,20 @@ class ContractReviewExecutor:
                 "document_id is required for contract review"
             )
 
-        if self._agent_core_v2_enabled:
+        execution_context = context.get("execution_context")
+        if execution_context is not None and not isinstance(
+            execution_context,
+            AgentExecutionContext,
+        ):
+            raise ValueError("execution_context is invalid")
+
+        if self._agent_core_v2_enabled or execution_context is not None:
             return await self._execute_agent_core(
                 definition=definition,
                 question=question,
                 user_id=user_id,
                 document_id=document_id,
+                execution_context=execution_context,
             )
         return await self._execute_legacy(
             definition=definition,
@@ -114,18 +123,22 @@ class ContractReviewExecutor:
         question: str,
         user_id: str,
         document_id: str,
+        execution_context: AgentExecutionContext | None,
     ) -> SkillExecutionResult:
         runner = self._agent_core_runner or AgentCoreRunner.from_services(
             retriever=self._retriever,
             llm_service=self._llm_service,
             legal_retriever=self._legal_retriever or _default_legal_retriever(),
         )
-        verified = await runner.run(
-            user_id=user_id,
-            document_id=document_id,
-            question=question,
-            skill=definition.name,
-        )
+        run_arguments: dict[str, Any] = {
+            "user_id": user_id,
+            "document_id": document_id,
+            "question": question,
+            "skill": definition.name,
+        }
+        if execution_context is not None:
+            run_arguments["execution_context"] = execution_context
+        verified = await runner.run(**run_arguments)
         report = self._report_adapter.from_verified(
             verified,
             expected_document_id=document_id,

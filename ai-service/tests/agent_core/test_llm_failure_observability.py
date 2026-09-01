@@ -38,7 +38,9 @@ class TransportFailingLLM:
             )
         )
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.calls += 1
         raise self.failure
 
@@ -47,7 +49,9 @@ class SuccessfulPlannerLLM:
     def __init__(self) -> None:
         self.calls = 0
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.calls += 1
         return json.dumps(
             {

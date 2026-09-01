@@ -10,7 +10,6 @@ from threading import RLock
 from time import perf_counter
 from typing import Literal
 
-from openai import APIConnectionError, APIStatusError, APITimeoutError
 from pydantic import ValidationError
 
 from app.agent_core.llm_metrics import (
@@ -25,6 +24,7 @@ from app.agent_core.errors import (
     AgentToolError,
     AgentVerificationError,
 )
+from app.observability.llm_failure_diagnostics import diagnose_llm_failure
 
 logger = logging.getLogger(__name__)
 
@@ -238,13 +238,22 @@ class AgentExecutionTraceStore:
 def classify_error(exc: BaseException) -> ErrorCategory:
     """Map exceptions to stable categories without reading their messages."""
 
-    if isinstance(exc, (APITimeoutError, TimeoutError)):
+    safe_category = diagnose_llm_failure(exc).safe_category
+    if safe_category == "llm_timeout":
         return "TIMEOUT"
-    if isinstance(exc, (APIConnectionError, APIStatusError)):
+    if safe_category in {
+        "llm_transport",
+        "llm_upstream",
+        "llm_empty_response",
+    }:
         return "LLM_ERROR"
     if isinstance(exc, (AgentEvidenceError, AgentToolError)):
         return "RETRIEVAL_ERROR"
-    if isinstance(
+    if safe_category in {
+        "llm_structured_output",
+        "llm_schema_validation",
+        "llm_policy",
+    } or isinstance(
         exc,
         (
             ValidationError,

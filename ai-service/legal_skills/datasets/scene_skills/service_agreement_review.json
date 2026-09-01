@@ -10,18 +10,32 @@
   ],
   "review_dimensions": [
     "scope",
+    "delivery",
+    "acceptance",
     "payment",
+    "change_control",
     "breach",
-    "termination"
+    "liability",
+    "indemnity",
+    "intellectual_property",
+    "termination",
+    "dispute"
   ],
   "risk_taxonomy": [
     "SCOPE_RISK",
+    "DELIVERY_RISK",
+    "ACCEPTANCE_RISK",
     "PAYMENT_RISK",
+    "CHANGE_CONTROL_RISK",
     "BREACH_RISK",
-    "TERMINATION_RISK"
+    "LIABILITY_RISK",
+    "INDEMNITY_RISK",
+    "INTELLECTUAL_PROPERTY_RISK",
+    "TERMINATION_RISK",
+    "DISPUTE_RISK"
   ],
   "legal_scope": [
-    "contract_law"
+    "civil_code_contract"
   ],
   "workflow_template": "contract_review_v1",
   "output_schema": "risk_report_v1"

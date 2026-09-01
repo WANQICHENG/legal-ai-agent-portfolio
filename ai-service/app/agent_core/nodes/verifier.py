@@ -50,6 +50,14 @@ class DeterministicEvidenceGate:
         if candidate.severity not in VALID_RISK_LEVELS:
             return self._reject(candidate, "candidate_severity_invalid")
 
+        review_policy = state["runtime"].review_execution_policy
+        if (
+            review_policy is not None
+            and review_policy.review_mode == "clause_focused"
+            and candidate.risk_category not in review_policy.effective_risk_taxonomy
+        ):
+            return self._reject(candidate, "candidate_outside_focused_scope")
+
         evidence_map = {entry.evidence_id: entry for entry in state["evidence_pool"]}
         for evidence_id in evidence_ids:
             entry = evidence_map.get(evidence_id)
@@ -368,6 +376,8 @@ def _finalize_verified_result(
                     legal_citations=decision.supported_legal_evidence_ids,
                 ),
                 suggestion=candidate.suggestion,
+                risk_category=candidate.risk_category,
+                requires_legal_evidence=_requires_legal_support(candidate),
             )
         )
         verified_issue_ids.append(candidate.candidate_id)

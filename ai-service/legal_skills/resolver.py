@@ -6,6 +6,12 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import StrEnum
 
+from .professional_policy import (
+    DEFAULT_PROFESSIONAL_POLICY_REGISTRY,
+    ProfessionalSkillPolicy,
+    ProfessionalSkillPolicyError,
+    ProfessionalSkillPolicyRegistry,
+)
 from .scene_definition import SkillDefinition, SkillStatus
 from .scene_registry import SkillRegistry
 from .workflow_context import (
@@ -37,10 +43,14 @@ class SkillResolver:
         registry: SkillRegistry,
         *,
         now_factory: Callable[[], datetime] | None = None,
+        policy_registry: ProfessionalSkillPolicyRegistry | None = None,
     ) -> None:
         if not isinstance(registry, SkillRegistry):
             raise TypeError("registry must be a SkillRegistry")
         self._registry = registry
+        self._policy_registry = (
+            policy_registry or DEFAULT_PROFESSIONAL_POLICY_REGISTRY
+        )
         self._now_factory = now_factory or (
             lambda: datetime.now(timezone.utc)
         )
@@ -66,7 +76,16 @@ class SkillResolver:
             )
         if definition.status is not SkillStatus.ACTIVE:
             raise SkillResolutionError(SkillResolutionCode.SKILL_NOT_ACTIVE)
-        return _create_context(definition, self._now_factory)
+        try:
+            policy = self._policy_registry.get(
+                definition.skill_id,
+                definition.version,
+            )
+        except ProfessionalSkillPolicyError as exc:
+            raise SkillResolutionError(
+                SkillResolutionCode.INVALID_SKILL_DEFINITION
+            ) from exc
+        return _create_context(definition, policy, self._now_factory)
 
 
 def resolve_skill(
@@ -75,17 +94,20 @@ def resolve_skill(
     skill_version: str,
     *,
     now_factory: Callable[[], datetime] | None = None,
+    policy_registry: ProfessionalSkillPolicyRegistry | None = None,
 ) -> SkillWorkflowContext:
     """Convenience entry point for an explicitly supplied Skill selection."""
 
     return SkillResolver(
         registry,
         now_factory=now_factory,
+        policy_registry=policy_registry,
     ).resolve(skill_id, skill_version)
 
 
 def _create_context(
     definition: SkillDefinition,
+    policy: ProfessionalSkillPolicy,
     now_factory: Callable[[], datetime],
 ) -> SkillWorkflowContext:
     try:
@@ -100,6 +122,7 @@ def _create_context(
             legal_scope=tuple(definition.legal_scope),
             workflow_template=definition.workflow_template,
             output_schema=definition.output_schema,
+            professional_policy=policy,
             created_at=now_factory(),
         )
     except (

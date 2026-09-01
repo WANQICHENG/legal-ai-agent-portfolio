@@ -6,8 +6,9 @@ import logging
 from dataclasses import dataclass
 from time import perf_counter
 
-from openai import APIConnectionError, APIStatusError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.observability.llm_failure_diagnostics import diagnose_llm_failure
 
 
 class NodeTrace(BaseModel):
@@ -91,14 +92,4 @@ def observe_llm_node(
 def safe_exception_category(exc: BaseException) -> str:
     """Classify failures without serializing messages, prompts, or request data."""
 
-    if isinstance(exc, APITimeoutError):
-        return "llm_timeout"
-    if isinstance(exc, APIConnectionError):
-        return "llm_transport"
-    if isinstance(exc, APIStatusError):
-        return "llm_provider_status"
-    if isinstance(exc, (ValueError, TypeError)):
-        return "structured_output"
-    if type(exc).__name__.startswith("Agent"):
-        return "agent_node"
-    return "unexpected"
+    return diagnose_llm_failure(exc).safe_category

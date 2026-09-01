@@ -38,10 +38,25 @@ Security Law. Contract vectors remain isolated in `legal_documents`; legal
 vectors remain isolated in `legal_laws` and `legal_laws_staging`.
 
 Scene Skills `saas_contract_review:v1.0`, `nda_review:v1.0`, and
-`service_agreement_review:v1.0` are active metadata definitions. They can be
-resolved and bound to an Agent run, but they do not yet change professional
-scene-specific review behavior. Review Mode, multi-turn interaction, HITL,
-Evaluation Dashboard, and real task-progress enhancement are not implemented.
+`service_agreement_review:v1.0` now resolve immutable professional policies.
+Within the existing bounded Agent Runtime, those policies deterministically
+scope contract retrieval topics, allowed legal collections, risk taxonomy, and
+recommendation focus.
+
+An independent internal Review Mode layer now composes Comprehensive, Party A,
+Party B, Clause Focused, or bounded Custom behavior with the selected Scene
+Skill. Mode composition may preserve or narrow Skill scope but cannot expand
+legal scope, risk taxonomy, Evidence, Citation, or provenance controls. Skill
+and mode identity remain explicit trusted inputs; the LLM cannot choose or
+expand them. Multi-turn interaction, HITL, Evaluation Dashboard, and real
+task-progress enhancement are not implemented.
+
+The Professional Legal Skill Workflow now supports scene-specific review,
+Party perspective review, and Clause-focused review through the product API and
+UI. Structured primary risk categories keep focused output machine-verifiable;
+Evidence-grounded reasoning and verified legal citations remain bound to
+retrieved contract and legal Evidence. Validated on finite acceptance
+scenarios; not production-scale reliability evidence.
 
 Evaluation results generated from bundled predictions or synthetic fixtures
 validate the deterministic evaluation pipeline, not production DeepSeek

@@ -21,7 +21,9 @@ class SequenceLLM:
         self.responses = list(responses)
         self.messages: list[str] = []
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.messages.append(message)
         return json.dumps(self.responses.pop(0), ensure_ascii=False)
 
@@ -86,6 +88,7 @@ def candidate_response(
                 "severity": "medium",
                 "evidence_ids": evidence_ids or ["E1"],
                 "suggestion": "建议协商修改",
+                "risk_category": "PAYMENT_RISK",
             }
         ]
     }

@@ -1,0 +1,51 @@
+{
+  "version": "p3.10-v1",
+  "sample_only": true,
+  "cases": [
+    {
+      "case_id": "runtime-saas-comprehensive",
+      "fixture": "synthetic_saas_agreement.pdf",
+      "skill_id": "saas_contract_review",
+      "review_mode": "comprehensive",
+      "focus_dimensions": [],
+      "expected_dimensions_present": ["payment", "sla", "liability", "termination", "data_protection"],
+      "expected_perspective": "neutral"
+    },
+    {
+      "case_id": "runtime-saas-party-a",
+      "fixture": "synthetic_saas_agreement.pdf",
+      "skill_id": "saas_contract_review",
+      "review_mode": "party_a",
+      "focus_dimensions": [],
+      "expected_dimensions_present": ["payment", "sla", "liability", "termination", "data_protection"],
+      "expected_perspective": "party_a"
+    },
+    {
+      "case_id": "runtime-saas-party-b",
+      "fixture": "synthetic_saas_agreement.pdf",
+      "skill_id": "saas_contract_review",
+      "review_mode": "party_b",
+      "focus_dimensions": [],
+      "expected_dimensions_present": ["payment", "sla", "liability", "termination", "data_protection"],
+      "expected_perspective": "party_b"
+    },
+    {
+      "case_id": "runtime-nda-comprehensive",
+      "fixture": "synthetic_nda.pdf",
+      "skill_id": "nda_review",
+      "review_mode": "comprehensive",
+      "focus_dimensions": [],
+      "expected_dimensions_present": ["definition_of_confidential_information", "duration", "return_or_destruction", "intellectual_property"],
+      "expected_perspective": "neutral"
+    },
+    {
+      "case_id": "runtime-service-clause-focused",
+      "fixture": "synthetic_service_agreement.pdf",
+      "skill_id": "service_agreement_review",
+      "review_mode": "clause_focused",
+      "focus_dimensions": ["payment", "termination"],
+      "expected_dimensions_present": ["termination"],
+      "expected_perspective": "neutral"
+    }
+  ]
+}

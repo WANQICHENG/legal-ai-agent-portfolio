@@ -138,7 +138,9 @@ class RecordingVerifierLLM:
         self.response = response
         self.messages: list[str] = []
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.messages.append(message)
         return json.dumps(self.response, ensure_ascii=False)
 

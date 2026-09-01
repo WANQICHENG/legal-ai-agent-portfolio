@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from .professional_policy import ProfessionalSkillPolicy
+
 
 class SkillWorkflowContextValidationError(ValueError):
     """Raised when a resolved workflow context is structurally invalid."""
@@ -23,6 +25,7 @@ class SkillWorkflowContext:
     legal_scope: tuple[str, ...]
     workflow_template: str
     output_schema: str
+    professional_policy: ProfessionalSkillPolicy
     created_at: datetime
 
     def __post_init__(self) -> None:
@@ -45,6 +48,20 @@ class SkillWorkflowContext:
             "legal_scope",
         ):
             _validate_values(getattr(self, field), field)
+        if not isinstance(self.professional_policy, ProfessionalSkillPolicy):
+            raise SkillWorkflowContextValidationError(
+                "professional_policy must be a ProfessionalSkillPolicy"
+            )
+        if (
+            self.professional_policy.skill_id != self.skill_id
+            or self.professional_policy.skill_version != self.skill_version
+            or self.professional_policy.review_dimensions != self.review_dimensions
+            or self.professional_policy.risk_taxonomy != self.risk_taxonomy
+            or self.professional_policy.legal_retrieval_scope != self.legal_scope
+        ):
+            raise SkillWorkflowContextValidationError(
+                "professional policy does not match resolved Skill definition"
+            )
         if (
             not isinstance(self.created_at, datetime)
             or self.created_at.tzinfo is None
@@ -65,6 +82,7 @@ class SkillWorkflowContext:
             "legal_scope": list(self.legal_scope),
             "workflow_template": self.workflow_template,
             "output_schema": self.output_schema,
+            "professional_policy": self.professional_policy.to_dict(),
             "created_at": self.created_at.isoformat(),
         }
 

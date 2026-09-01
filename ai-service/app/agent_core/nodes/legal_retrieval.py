@@ -12,6 +12,7 @@ from app.agent_core.schemas import LegalEvidence, LegalEvidenceEntry
 from app.agent_core.state import AgentState
 from app.agent_core.tracing import NodeTrace, elapsed_ms, trace_started
 from legal_knowledge.retriever import LegalArticleResult
+from legal_skills.professional_policy import law_names_for_scope
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ class LegalSearchRetriever(Protocol):
         *,
         category: str | None = None,
         status: str | None = None,
+        law_scope: tuple[str, ...] = (),
     ) -> list[LegalArticleResult]: ...
 
 
@@ -52,19 +54,38 @@ class LegalRetrievalNode:
         plan = state["plan"]
         if plan is None:
             raise AgentEvidenceError("legal retrieval requires an AgentPlan")
+        policy = state["runtime"].professional_policy
+        review_policy = state["runtime"].review_execution_policy
+        professional_dimensions = (
+            " ".join(review_policy.effective_review_dimensions)
+            if review_policy is not None
+            else " ".join(policy.review_dimensions) if policy is not None else ""
+        )
         query = " ".join(
             (
                 state["question"],
                 " ".join(item.value for item in plan.review_scope),
+                professional_dimensions,
             )
         ).strip()
         try:
+            search_kwargs: dict[str, Any] = {
+                "category": "contract",
+                "status": "active",
+            }
+            if review_policy is not None:
+                search_kwargs["law_scope"] = law_names_for_scope(
+                    review_policy.legal_scope
+                )
+            elif policy is not None:
+                search_kwargs["law_scope"] = law_names_for_scope(
+                    policy.legal_retrieval_scope
+                )
             results = await run_in_threadpool(
                 self._retriever.search,
                 query,
                 self._top_k,
-                category="contract",
-                status="active",
+                **search_kwargs,
             )
             evidence = [_legal_entry(index, result) for index, result in enumerate(results, 1)]
         except Exception as exc:

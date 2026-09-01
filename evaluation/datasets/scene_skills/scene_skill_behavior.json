@@ -1,0 +1,165 @@
+{
+  "version": "p3.7-v1",
+  "sample_only": true,
+  "cases": [
+    {
+      "case_id": "scene-saas-01",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "sla"
+      ],
+      "expected_excluded_dimensions": [
+        "definition_of_confidential_information",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection",
+        "data_security"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-saas-02",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "data_protection"
+      ],
+      "expected_excluded_dimensions": [
+        "definition_of_confidential_information",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection",
+        "data_security"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-saas-03",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "service_suspension"
+      ],
+      "expected_excluded_dimensions": [
+        "definition_of_confidential_information",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection",
+        "data_security"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-nda-01",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "definition_of_confidential_information"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "service_suspension",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-nda-02",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "permitted_disclosure"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "service_suspension",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-nda-03",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "return_or_destruction"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "service_suspension",
+        "acceptance"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract",
+        "personal_information_protection"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-service-01",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "delivery"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "permitted_disclosure",
+        "data_return_or_deletion"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-service-02",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "acceptance"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "permitted_disclosure",
+        "data_return_or_deletion"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract"
+      ],
+      "sample_only": true
+    },
+    {
+      "case_id": "scene-service-03",
+      "skill_id": "service_agreement_review",
+      "skill_version": "v1.0",
+      "expected_review_dimensions": [
+        "change_control"
+      ],
+      "expected_excluded_dimensions": [
+        "sla",
+        "permitted_disclosure",
+        "data_return_or_deletion"
+      ],
+      "expected_legal_scope": [
+        "civil_code_contract"
+      ],
+      "sample_only": true
+    }
+  ]
+}

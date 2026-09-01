@@ -6,6 +6,8 @@ import unittest
 from app.agent_core.nodes.verifier import DeterministicEvidenceGate, SemanticVerifier
 from app.agent_core.profiles import COMMERCIAL_LEGAL_REVIEW_PROFILE
 from app.agent_core.schemas import (
+    AgentProfessionalPolicy,
+    AgentReviewExecutionPolicy,
     AgentRuntimeContext,
     CandidateRiskIssue,
     EvidenceEntry,
@@ -20,7 +22,9 @@ class FakeLLM:
         self.responses = list(responses)
         self.messages: list[str] = []
 
-    async def chat_json(self, message: str) -> str:
+    async def chat_json(
+        self, message: str, *, max_tokens: int = 4096, timeout_seconds: float = 60.0
+    ) -> str:
         self.messages.append(message)
         return json.dumps(self.responses.pop(0), ensure_ascii=False)
 
@@ -64,13 +68,43 @@ def state_with(
     *,
     issue: CandidateRiskIssue | None = None,
     entry: EvidenceEntry | None = None,
+    review_policy: AgentReviewExecutionPolicy | None = None,
 ) -> AgentState:
+    professional_policy = (
+        AgentProfessionalPolicy(
+            skill_id="service_agreement_review",
+            skill_version="v1.0",
+            policy_version="1.0",
+            review_dimensions=("payment", "intellectual_property", "termination"),
+            risk_taxonomy=(
+                "PAYMENT_RISK",
+                "INTELLECTUAL_PROPERTY_RISK",
+                "TERMINATION_RISK",
+            ),
+            contract_retrieval_scope=(
+                "acceptance_payment",
+                "indemnity_ip",
+                "termination_dispute",
+            ),
+            legal_retrieval_scope=("civil_code_contract",),
+            required_review_topics=(
+                "payment",
+                "intellectual_property",
+                "termination",
+            ),
+            recommendation_policy=("payment_trigger", "breach_termination"),
+        )
+        if review_policy is not None
+        else None
+    )
     state = create_agent_state(
         runtime=AgentRuntimeContext(
             run_id="verify-run",
             user_id=1,
             document_id="doc-A",
             skill="commercial-legal.review",
+            professional_policy=professional_policy,
+            review_execution_policy=review_policy,
         ),
         question="分析合同风险",
         skill_profile=COMMERCIAL_LEGAL_REVIEW_PROFILE,
@@ -78,6 +112,40 @@ def state_with(
     state["evidence_pool"] = [entry or make_evidence()]
     state["candidate_issues"] = [issue or candidate()]
     return state
+
+
+def focused_policy() -> AgentReviewExecutionPolicy:
+    return AgentReviewExecutionPolicy(
+        skill_id="service_agreement_review",
+        skill_version="v1.0",
+        review_mode="clause_focused",
+        review_mode_version="v1.0",
+        perspective="neutral",
+        effective_review_dimensions=("payment", "termination"),
+        effective_risk_taxonomy=("PAYMENT_RISK", "TERMINATION_RISK"),
+        contract_retrieval_scope=("acceptance_payment", "termination_dispute"),
+        legal_scope=("civil_code_contract",),
+        recommendation_focus=("focus_selected_clauses",),
+        authorized_recommendation_policy=("payment_trigger", "breach_termination"),
+    )
+
+
+def comprehensive_policy() -> AgentReviewExecutionPolicy:
+    return focused_policy().model_copy(
+        update={
+            "review_mode": "comprehensive",
+            "effective_review_dimensions": (
+                "payment",
+                "intellectual_property",
+                "termination",
+            ),
+            "effective_risk_taxonomy": (
+                "PAYMENT_RISK",
+                "INTELLECTUAL_PROPERTY_RISK",
+                "TERMINATION_RISK",
+            ),
+        }
+    )
 
 
 def decision(
@@ -153,6 +221,42 @@ class DeterministicEvidenceGateTest(unittest.TestCase):
 
         self.assertEqual(result.rejection.reason_code, "candidate_severity_invalid")  # type: ignore[union-attr]
 
+    def test_focused_scope_accepts_each_authorized_primary_risk(self) -> None:
+        for category in ("PAYMENT_RISK", "TERMINATION_RISK"):
+            with self.subTest(category=category):
+                issue = candidate().model_copy(update={"risk_category": category})
+                state = state_with(issue=issue, review_policy=focused_policy())
+
+                result = DeterministicEvidenceGate().check(issue, state)
+
+                self.assertIsNone(result.rejection)
+                self.assertEqual(result.candidate, issue)
+
+    def test_focused_scope_rejects_unrelated_primary_ip_risk(self) -> None:
+        issue = candidate(risk="知识产权归属不清").model_copy(
+            update={"risk_category": "INTELLECTUAL_PROPERTY_RISK"}
+        )
+        state = state_with(issue=issue, review_policy=focused_policy())
+
+        result = DeterministicEvidenceGate().check(issue, state)
+
+        self.assertIsNone(result.candidate)
+        self.assertEqual(  # type: ignore[union-attr]
+            result.rejection.reason_code,
+            "candidate_outside_focused_scope",
+        )
+
+    def test_comprehensive_scope_still_accepts_primary_ip_risk(self) -> None:
+        issue = candidate(risk="知识产权归属不清").model_copy(
+            update={"risk_category": "INTELLECTUAL_PROPERTY_RISK"}
+        )
+        state = state_with(issue=issue, review_policy=comprehensive_policy())
+
+        result = DeterministicEvidenceGate().check(issue, state)
+
+        self.assertIsNone(result.rejection)
+        self.assertEqual(result.candidate, issue)
+
 
 class SemanticVerifierTest(unittest.IsolatedAsyncioTestCase):
     async def test_supported_issue_is_bound_to_trusted_evidence(self) -> None:
@@ -204,6 +308,24 @@ class SemanticVerifierTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(llm.messages, [])
         self.assertEqual(update["verification"].unsupported_count, 1)
+        self.assertEqual(update["final_result"].issues, [])
+
+    async def test_focused_unrelated_standalone_risk_is_rejected_before_semantic_llm(self) -> None:
+        llm = FakeLLM([decision("supported")])
+        issue = candidate(risk="知识产权应独立转让").model_copy(
+            update={"risk_category": "INTELLECTUAL_PROPERTY_RISK"}
+        )
+
+        update = await SemanticVerifier(llm).verify(
+            state_with(issue=issue, review_policy=focused_policy())
+        )
+
+        self.assertEqual(llm.messages, [])
+        self.assertEqual(update["verification"].unsupported_count, 1)
+        self.assertEqual(
+            update["verification"].issues[0].reason_code,
+            "candidate_outside_focused_scope",
+        )
         self.assertEqual(update["final_result"].issues, [])
 
     async def test_semantic_verifier_cannot_expand_supported_evidence_scope(self) -> None:

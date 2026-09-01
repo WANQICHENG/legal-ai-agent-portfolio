@@ -18,6 +18,10 @@ from app.agent_core.state import AgentState
 from app.agent_core.tools.registry import ToolRegistry
 from app.agent_core.tracing import NodeTrace, ToolTrace, elapsed_ms, trace_started
 from app.schemas.evidence import ContractEvidence
+from legal_skills.professional_policy import (
+    ProfessionalSkillPolicyError,
+    contract_query_for_scope,
+)
 
 
 class EvidenceCollector:
@@ -123,11 +127,35 @@ def _planned_calls(state: AgentState) -> list[tuple[str, dict[str, Any]]]:
         raise AgentEvidenceError("evidence collector requires an AgentPlan")
 
     calls: list[tuple[str, dict[str, Any]]] = []
+    seen_queries: set[str] = set()
     for step in plan.steps:
         if isinstance(step, EvidenceSearchStep):
             calls.append((step.tool, {"query": step.query, "top_k": step.top_k}))
+            seen_queries.add(step.query.casefold())
         elif isinstance(step, MetadataStep):
             calls.append((step.tool, {}))
+
+    policy = state["runtime"].professional_policy
+    review_policy = state["runtime"].review_execution_policy
+    contract_scope = (
+        review_policy.contract_retrieval_scope
+        if review_policy is not None
+        else policy.contract_retrieval_scope if policy is not None else ()
+    )
+    if contract_scope:
+        try:
+            for scope_id in contract_scope:
+                query = contract_query_for_scope(scope_id)
+                if query.casefold() in seen_queries:
+                    continue
+                calls.append(
+                    ("contract_evidence_search", {"query": query, "top_k": 3})
+                )
+                seen_queries.add(query.casefold())
+        except ProfessionalSkillPolicyError as exc:
+            raise AgentEvidenceError(
+                "professional contract retrieval scope is invalid"
+            ) from exc
     return calls
 
 

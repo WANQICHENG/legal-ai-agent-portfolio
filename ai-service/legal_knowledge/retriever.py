@@ -37,6 +37,7 @@ class LegalRetriever:
         *,
         category: str | None = None,
         status: str | None = None,
+        law_scope: tuple[str, ...] = (),
     ) -> list[LegalArticleResult]:
         normalized_query = query.strip()
         if not normalized_query:
@@ -44,7 +45,11 @@ class LegalRetriever:
         if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
             raise ValueError("top_k must be a positive integer")
 
-        where = _metadata_filter(category=category, status=status)
+        where = _metadata_filter(
+            category=category,
+            status=status,
+            law_scope=law_scope,
+        )
         raw = self._vector_store.query(
             query=normalized_query,
             top_k=top_k,
@@ -122,6 +127,7 @@ def _metadata_filter(
     *,
     category: str | None,
     status: str | None,
+    law_scope: tuple[str, ...] = (),
 ) -> dict[str, Any] | None:
     filters = []
     for field, value in (("category", category), ("status", status)):
@@ -133,6 +139,13 @@ def _metadata_filter(
         if field == "status" and normalized not in LEGAL_ARTICLE_STATUSES:
             raise ValueError("status filter is invalid")
         filters.append({field: normalized})
+    if any(not isinstance(value, str) or not value.strip() for value in law_scope):
+        raise ValueError("law_scope must contain non-blank law names")
+    normalized_laws = tuple(value.strip() for value in law_scope)
+    if len(normalized_laws) != len(set(normalized_laws)):
+        raise ValueError("law_scope must not contain duplicates")
+    if normalized_laws:
+        filters.append({"law_name": {"$in": list(normalized_laws)}})
     if not filters:
         return None
     if len(filters) == 1:
