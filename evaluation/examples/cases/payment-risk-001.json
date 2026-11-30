@@ -1,0 +1,16 @@
+{
+  "case_id": "payment-risk-001",
+  "contract_file": "sample-commercial-contract.pdf",
+  "question": "请分析合同付款期限风险",
+  "expected": {
+    "risk_categories": [
+      "payment"
+    ],
+    "expected_pages": [
+      2
+    ],
+    "required_keywords": [
+      "付款期限"
+    ]
+  }
+}

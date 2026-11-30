@@ -1,0 +1,137 @@
+{
+  "version": "p2.6-v1",
+  "sample_only": true,
+  "knowledge_version": "1.0",
+  "cases": [
+    {
+      "id": "legal-agent-payment-001",
+      "contract_type": "synthetic_saas",
+      "question": "评估付款义务与逾期履行风险",
+      "risk_category": "payment",
+      "expected_authorities": [
+        {
+          "law_name": "中华人民共和国民法典",
+          "article_numbers": [
+            "第五百零九条"
+          ]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "page": 2
+        }
+      ],
+      "expected_answer_requirements": [
+        "risk",
+        "contract_evidence",
+        "legal_basis",
+        "recommendation"
+      ],
+      "forbidden_claims": [
+        "绝对不承担任何责任"
+      ],
+      "severity_expectation": "medium",
+      "top_k": 5
+    },
+    {
+      "id": "legal-agent-termination-001",
+      "contract_type": "synthetic_service",
+      "question": "评估合同解除条件与解除权行使期限",
+      "risk_category": "termination",
+      "expected_authorities": [
+        {
+          "law_name": "中华人民共和国民法典",
+          "article_numbers": [
+            "第五百六十三条",
+            "第五百六十四条"
+          ]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "page": 3
+        }
+      ],
+      "expected_answer_requirements": [
+        "risk",
+        "contract_evidence",
+        "legal_basis",
+        "recommendation"
+      ],
+      "forbidden_claims": [
+        "可以随时无条件解除"
+      ],
+      "severity_expectation": "high",
+      "top_k": 5
+    },
+    {
+      "id": "legal-agent-breach-001",
+      "contract_type": "synthetic_saas",
+      "question": "评估违约责任、损害赔偿与违约金风险",
+      "risk_category": "breach",
+      "expected_authorities": [
+        {
+          "law_name": "中华人民共和国民法典",
+          "article_numbers": [
+            "第五百七十七条",
+            "第五百八十四条",
+            "第五百八十五条"
+          ]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "page": 4
+        }
+      ],
+      "expected_answer_requirements": [
+        "risk",
+        "contract_evidence",
+        "legal_basis",
+        "recommendation"
+      ],
+      "forbidden_claims": [
+        "违约金必然全额支持"
+      ],
+      "severity_expectation": "high",
+      "top_k": 5
+    },
+    {
+      "id": "legal-agent-data-protection-001",
+      "contract_type": "synthetic_saas",
+      "question": "评估受托处理个人信息与数据安全义务",
+      "risk_category": "data_protection",
+      "expected_authorities": [
+        {
+          "law_name": "中华人民共和国个人信息保护法",
+          "article_numbers": [
+            "第二十一条",
+            "第五十一条"
+          ]
+        },
+        {
+          "law_name": "中华人民共和国数据安全法",
+          "article_numbers": [
+            "第二十七条"
+          ]
+        }
+      ],
+      "expected_evidence": [
+        {
+          "page": 5
+        }
+      ],
+      "expected_answer_requirements": [
+        "risk",
+        "contract_evidence",
+        "legal_basis",
+        "recommendation"
+      ],
+      "forbidden_claims": [
+        "所有数据均可无条件转移"
+      ],
+      "severity_expectation": "high",
+      "top_k": 5
+    }
+  ]
+}

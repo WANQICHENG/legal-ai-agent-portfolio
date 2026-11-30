@@ -106,10 +106,32 @@ class LLMServiceTest(unittest.IsolatedAsyncioTestCase):
             messages=[{"role": "user", "content": "return JSON"}],
             response_format={"type": "json_object"},
             max_tokens=JSON_MAX_TOKENS,
+            timeout=60.0,
             stream=False,
         )
         self.assertIn("finish_reason=stop", "\n".join(logs.output))
         self.assertIn("response_length=15", "\n".join(logs.output))
+
+    async def test_chat_json_can_disable_thinking_for_compact_output(self) -> None:
+        service = self.create_service()
+        service._client.chat.completions.create = AsyncMock(
+            return_value=SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content='{"status":"ok"}'),
+                    )
+                ]
+            )
+        )
+
+        await service.chat_json("return compact JSON", thinking_mode="disabled")
+
+        request = service._client.chat.completions.create.await_args.kwargs
+        self.assertEqual(
+            request["extra_body"],
+            {"thinking": {"type": "disabled"}},
+        )
 
 
 if __name__ == "__main__":

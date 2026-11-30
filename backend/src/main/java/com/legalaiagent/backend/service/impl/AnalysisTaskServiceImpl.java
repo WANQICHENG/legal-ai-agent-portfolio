@@ -62,6 +62,13 @@ public class AnalysisTaskServiceImpl implements AnalysisTaskService {
     }
 
     @Override
+    public int deleteForDocument(Long userId, Long documentId) {
+        return analysisTaskMapper.delete(new QueryWrapper<AnalysisTaskEntity>()
+                .eq("user_id", userId)
+                .eq("document_id", documentId));
+    }
+
+    @Override
     public void markProcessing(Long id, Long userId) {
         update(id, userId, AnalysisTaskStatus.PROCESSING, null);
     }

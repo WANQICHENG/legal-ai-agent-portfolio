@@ -1,0 +1,123 @@
+{
+  "version": "p3.10-v1",
+  "validation_type": "controlled_real_runtime_not_statistical_benchmark",
+  "status": "blocked",
+  "scenario_count_planned": 5,
+  "scenario_count_attempted": 4,
+  "attempt_count": 4,
+  "stop_reason": "four consecutive professional runs failed at legal_reasoner before a verified report; the fifth scenario was not submitted",
+  "metrics": {
+    "scenario_success_rate": 0.0,
+    "skill_alignment": null,
+    "perspective_alignment": 0.0,
+    "focused_scope_precision": null,
+    "evidence_validity": null,
+    "legal_citation_validity": null,
+    "unsupported_legal_claim_count": null,
+    "average_agent_trace_latency_seconds": 57.649
+  },
+  "scenarios": [
+    {
+      "case_id": "runtime-saas-comprehensive",
+      "attempt_count": 1,
+      "status": "failed",
+      "document_id": 28,
+      "vector_document_id": "ad50b4d2-aa0e-41f5-bf0e-c41b31dcd306",
+      "task_id": 28,
+      "run_id": "ef353a24-7e17-441e-ae93-e50da5dd3e21",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "professional_policy_version": "1.0",
+      "review_mode": "comprehensive",
+      "review_mode_version": "v1.0",
+      "perspective": "neutral",
+      "effective_review_dimensions": [
+        "payment", "sla", "auto_renewal", "service_suspension", "liability",
+        "indemnity", "intellectual_property", "data_protection", "termination",
+        "data_return_or_deletion", "dispute"
+      ],
+      "failure_stage": "legal_reasoner",
+      "error_category": "UNKNOWN",
+      "error_type": "AgentCoreExecutionError",
+      "agent_trace_duration_seconds": 61.97
+    },
+    {
+      "case_id": "runtime-saas-party-a",
+      "attempt_count": 1,
+      "status": "failed",
+      "document_id": 29,
+      "vector_document_id": "485056da-1818-47fc-b5ac-8252ad3a8fbb",
+      "task_id": 29,
+      "run_id": "cf05662f-ab97-4038-948c-69fea6c32630",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "professional_policy_version": "1.0",
+      "review_mode": "party_a",
+      "review_mode_version": "v1.0",
+      "perspective": "party_a",
+      "effective_review_dimensions": [
+        "payment", "sla", "auto_renewal", "service_suspension", "liability",
+        "indemnity", "intellectual_property", "data_protection", "termination",
+        "data_return_or_deletion", "dispute"
+      ],
+      "failure_stage": "legal_reasoner",
+      "error_category": "UNKNOWN",
+      "error_type": "AgentCoreExecutionError",
+      "agent_trace_duration_seconds": 59.018
+    },
+    {
+      "case_id": "runtime-saas-party-b",
+      "attempt_count": 1,
+      "status": "failed",
+      "document_id": 30,
+      "vector_document_id": "b457b47f-5583-4d54-ae5a-d88256b93afe",
+      "task_id": 30,
+      "run_id": "1e6d747e-5f81-4117-b2eb-42d8f5f5213c",
+      "skill_id": "saas_contract_review",
+      "skill_version": "v1.0",
+      "professional_policy_version": "1.0",
+      "review_mode": "party_b",
+      "review_mode_version": "v1.0",
+      "perspective": "party_b",
+      "effective_review_dimensions": [
+        "payment", "sla", "auto_renewal", "service_suspension", "liability",
+        "indemnity", "intellectual_property", "data_protection", "termination",
+        "data_return_or_deletion", "dispute"
+      ],
+      "failure_stage": "legal_reasoner",
+      "error_category": "UNKNOWN",
+      "error_type": "AgentCoreExecutionError",
+      "agent_trace_duration_seconds": 52.199
+    },
+    {
+      "case_id": "runtime-nda-comprehensive",
+      "attempt_count": 1,
+      "status": "failed",
+      "document_id": 31,
+      "vector_document_id": "c3927190-f36e-48dc-bc51-d3c7bc1a1b09",
+      "task_id": 31,
+      "run_id": "0bd000ee-459b-429c-b5b2-f615c02a9dd5",
+      "skill_id": "nda_review",
+      "skill_version": "v1.0",
+      "professional_policy_version": "1.0",
+      "review_mode": "comprehensive",
+      "review_mode_version": "v1.0",
+      "perspective": "neutral",
+      "effective_review_dimensions": [
+        "definition_of_confidential_information", "confidentiality_obligation",
+        "permitted_use", "permitted_disclosure", "exceptions",
+        "intellectual_property", "duration", "return_or_destruction", "breach",
+        "remedies", "dispute"
+      ],
+      "failure_stage": "legal_reasoner",
+      "error_category": "UNKNOWN",
+      "error_type": "AgentCoreExecutionError",
+      "agent_trace_duration_seconds": 57.407
+    },
+    {
+      "case_id": "runtime-service-clause-focused",
+      "attempt_count": 0,
+      "status": "not_run_due_block_condition"
+    }
+  ]
+}

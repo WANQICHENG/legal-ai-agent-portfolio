@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://legal-ai-agent.local/schemas/gold_case_schema.json",
+  "title": "Phase N2 Gold Case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "category", "description", "contract", "question", "expected", "notes"],
+  "properties": {
+    "case_id": {"type": "string", "minLength": 1},
+    "category": {"type": "string", "minLength": 1},
+    "description": {"type": "string", "minLength": 1},
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "document_id", "vector_document_id"],
+      "properties": {
+        "filename": {"type": "string", "minLength": 1},
+        "document_id": {"type": ["string", "null"]},
+        "vector_document_id": {"type": ["string", "null"]}
+      }
+    },
+    "question": {"type": "string", "minLength": 1},
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk_keywords", "risk_level", "expected_pages", "expected_evidence_keywords", "expected_sections"],
+      "properties": {
+        "risk_keywords": {"$ref": "#/$defs/nonEmptyStringArray"},
+        "risk_level": {"type": "string", "enum": ["low", "medium", "high"]},
+        "expected_pages": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 1},
+          "uniqueItems": true
+        },
+        "expected_evidence_keywords": {"$ref": "#/$defs/nonEmptyStringArray"},
+        "expected_sections": {"$ref": "#/$defs/nonEmptyStringArray"},
+        "expected_keywords": {"$ref": "#/$defs/nonEmptyStringArray"},
+        "expected_risk_categories": {"$ref": "#/$defs/nonEmptyStringArray"}
+      }
+    },
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "nonEmptyStringArray": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true
+    }
+  }
+}

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.legalaiagent.backend.dto.AiDocumentUploadResponse;
 import com.legalaiagent.backend.dto.AiSkillChatResponse;
+import com.legalaiagent.backend.dto.ReviewConfigurationRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -18,10 +19,29 @@ public class DocumentAnalysisProcessor {
     private final DocumentService documentService;
     private final ObjectMapper objectMapper;
 
-    @Async
     public void process(Long taskId, Long userId, Long databaseDocumentId,
                         String vectorDocumentId, String filename, byte[] content,
                         String skillName) {
+        process(
+                taskId,
+                userId,
+                databaseDocumentId,
+                vectorDocumentId,
+                filename,
+                content,
+                skillName,
+                null);
+    }
+
+    @Async
+    public void process(Long taskId, Long userId, Long databaseDocumentId,
+                        String vectorDocumentId, String filename, byte[] content,
+                        String skillName,
+                        ReviewConfigurationRequest reviewConfiguration) {
+        ReviewConfigurationRequest effectiveReview =
+                reviewConfiguration == null
+                        ? ReviewConfigurationRequest.generic()
+                        : reviewConfiguration;
         analysisTaskService.markProcessing(taskId, userId);
         documentService.updateStatus(databaseDocumentId, userId, "PROCESSING");
         try {
@@ -38,13 +58,17 @@ public class DocumentAnalysisProcessor {
                             "skill", skillName,
                             "question", "请审查刚上传的合同并生成结构化法律风险报告",
                             "top_k", 20,
-                            "context", Map.of("document_id", vectorDocumentId)),
+                            "context", Map.of("document_id", vectorDocumentId),
+                            "skill_id", effectiveReview.skillId(),
+                            "review_mode", effectiveReview.reviewMode(),
+                            "focus_dimensions", effectiveReview.focusDimensions(),
+                            "custom_topics", effectiveReview.customTopics()),
                     AiSkillChatResponse.class);
             if (response == null || response.analysis() == null) {
                 throw new IllegalStateException("AI Service returned an empty analysis result");
             }
             analysisTaskService.markSuccess(
-                    taskId, userId, serializeAnalysis(response));
+                    taskId, userId, serializeAnalysis(response, reviewConfiguration));
             documentService.updateStatus(databaseDocumentId, userId, "SUCCESS");
         } catch (Exception exception) {
             String message = exception.getMessage() == null
@@ -55,8 +79,21 @@ public class DocumentAnalysisProcessor {
         }
     }
 
-    private String serializeAnalysis(AiSkillChatResponse response)
+    private String serializeAnalysis(
+            AiSkillChatResponse response,
+            ReviewConfigurationRequest reviewConfiguration)
             throws JsonProcessingException {
-        return objectMapper.writeValueAsString(response.analysis());
+        if (reviewConfiguration == null) {
+            return objectMapper.writeValueAsString(response.analysis());
+        }
+        Map<String, Object> metadata = Map.of(
+                "skill_id", reviewConfiguration.skillId(),
+                "review_mode", reviewConfiguration.reviewMode(),
+                "focus_dimensions", reviewConfiguration.focusDimensions(),
+                "custom_topic_count", reviewConfiguration.customTopics().size());
+        return objectMapper.writeValueAsString(Map.of(
+                "analysis", response.analysis(),
+                "sources", response.sources(),
+                "review_configuration", metadata));
     }
 }

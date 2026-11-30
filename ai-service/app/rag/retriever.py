@@ -12,6 +12,12 @@ class DocumentRetriever:
     def __init__(self, vector_store: ChromaVectorStore) -> None:
         self._vector_store = vector_store
 
+    @property
+    def vector_store(self) -> ChromaVectorStore:
+        """Expose the existing store for dependency wiring, not query scoping."""
+
+        return self._vector_store
+
     def search(
         self,
         query: str,

@@ -1,0 +1,63 @@
+{
+  "skill_id": "renewal_review",
+  "name": "续约条款审查",
+  "description": "续约条款审查流程模板，仅描述检查目标和证据需求。",
+  "category": "renewal",
+  "version": "1.0",
+  "status": "active",
+  "risk_dimensions": [
+    "automatic_renewal",
+    "notice_period",
+    "termination_method"
+  ],
+  "analysis_steps": [
+    "定位续约相关条款",
+    "核对所需证据类型",
+    "按风险维度组织结构化结果"
+  ],
+  "required_evidence": [
+    "contract_clause",
+    "term_clause",
+    "notice_clause"
+  ],
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "summary": {
+        "type": "string"
+      },
+      "issues": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "dimension": {
+              "type": "string"
+            },
+            "finding": {
+              "type": "string"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "dimension",
+            "finding",
+            "evidence_refs"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "summary",
+      "issues"
+    ],
+    "additionalProperties": false
+  },
+  "sample_only": true
+}

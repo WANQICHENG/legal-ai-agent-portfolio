@@ -119,20 +119,20 @@ function describeRequestError(error: unknown): PreviewError {
     }
     if (error.response?.status === 404) {
       return {
-        title: '原始合同暂不可预览',
-        description: '该文档可能创建于原文件持久化功能启用之前，仍可查看风险报告与引用证据。',
+        title: '原文预览暂不可用',
+        description: '您仍可以查看风险分析结果与已绑定的合同依据。',
       }
     }
     if (!error.response) {
       return {
-        title: '合同文件加载失败',
-        description: '网络连接异常，请稍后重试。',
+        title: '原文预览暂不可用',
+        description: '您仍可以查看风险分析结果，稍后可尝试重新加载原文。',
       }
     }
   }
   return {
-    title: '合同文件加载失败',
-    description: '暂时无法读取原始合同，请稍后重试。',
+    title: '原文预览暂不可用',
+    description: '您仍可以查看风险分析结果，稍后可尝试重新加载原文。',
   }
 }
 
@@ -327,7 +327,7 @@ async function renderPage(pageNumber: number, requestId: number): Promise<void> 
     void updateHighlight(context)
   } catch (error: unknown) {
     if (isRenderCancellation(error) || requestId !== renderRequestId || disposed) return
-    renderError.value = '当前 PDF 页面渲染失败，请重试。'
+    renderError.value = '当前页面暂不可显示，请尝试重新加载原文。'
   } finally {
     if (requestId === renderRequestId) activeRenderTask = undefined
   }
@@ -416,8 +416,8 @@ async function loadPdf(): Promise<void> {
   } catch {
     if (requestId !== loadRequestId || disposed) return
     loadError.value = {
-      title: 'PDF 文件无法预览',
-      description: '文件内容无法被 PDF 阅读器解析，风险报告仍可正常查看。',
+      title: '原文预览暂不可用',
+      description: '您仍可以查看风险分析结果与已绑定的合同依据。',
     }
   } finally {
     if (requestId === loadRequestId && !disposed) loading.value = false
@@ -499,8 +499,8 @@ onBeforeUnmount(() => {
     <div ref="canvasHost" class="pdf-canvas-host">
       <div v-if="loading" class="pdf-state" aria-live="polite">
         <span class="state-mark" aria-hidden="true">···</span>
-        <strong>正在加载原始合同</strong>
-        <span>PDF 内容通过安全接口读取</span>
+        <strong>正在加载合同原文</strong>
+        <span>正在准备原文预览</span>
       </div>
 
       <div v-else-if="loadError" class="pdf-state pdf-error-state" role="status">

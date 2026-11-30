@@ -1,0 +1,19 @@
+{
+  "case_id": "breach-risk-001",
+  "category": "breach",
+  "description": "验证违约责任、赔偿和违约金风险识别。",
+  "contract": {
+    "filename": "pending-authorized-commercial-contract.pdf",
+    "document_id": null,
+    "vector_document_id": null
+  },
+  "question": "请分析合同违约责任风险。",
+  "expected": {
+    "risk_keywords": ["违约责任", "赔偿", "违约金"],
+    "risk_level": "high",
+    "expected_pages": [],
+    "expected_evidence_keywords": ["违约责任", "赔偿", "违约金"],
+    "expected_sections": ["违约责任条款"]
+  },
+  "notes": "N2.1 sample only；尚未绑定授权测试合同，页码需在绑定后人工核验。"
+}

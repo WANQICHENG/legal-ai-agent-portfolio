@@ -1,0 +1,150 @@
+{
+  "version": "v0.4-baseline",
+  "cases": 6,
+  "metrics": {
+    "risk_precision": 1.0,
+    "risk_recall": 1.0,
+    "risk_f1": 1.0,
+    "severity_accuracy": 1.0,
+    "citation_accuracy": 1.0,
+    "evidence_coverage": 1.0,
+    "unsupported_claim_rate": 0.0,
+    "risk_category_similarity": 1.0,
+    "severity_agreement": 1.0,
+    "citation_stability": 1.0
+  },
+  "results": [
+    {
+      "case_id": "saas_payment_001",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    },
+    {
+      "case_id": "saas_sla_liability_002",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    },
+    {
+      "case_id": "nda_confidentiality_001",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    },
+    {
+      "case_id": "nda_ip_002",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    },
+    {
+      "case_id": "service_termination_001",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    },
+    {
+      "case_id": "service_liability_002",
+      "status": "success",
+      "metrics": {
+        "risk_precision": 1.0,
+        "risk_recall": 1.0,
+        "risk_f1": 1.0,
+        "severity_accuracy": 1.0,
+        "evidence_coverage": 1.0,
+        "citation_accuracy": 1.0,
+        "unsupported_claim_rate": 0.0,
+        "risk_category_similarity": 1.0,
+        "severity_agreement": 1.0,
+        "citation_stability": 1.0
+      },
+      "errors": [],
+      "runtime": {
+        "runs_requested": 3,
+        "runs_observed": 3,
+        "average_duration_ms": null
+      }
+    }
+  ]
+}

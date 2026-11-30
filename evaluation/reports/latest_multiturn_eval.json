@@ -1,0 +1,30 @@
+{
+  "dataset_version": "p4.6-v1",
+  "baseline_version": "p4.6-offline-baseline-v1",
+  "sample_only": true,
+  "cases": 6,
+  "metrics": {
+    "finding_retention_accuracy": 1.0,
+    "finding_consistency_score": 1.0,
+    "memory_hallucination_rate": 0.0,
+    "cross_conversation_isolation": 1.0,
+    "approval_transition_accuracy": 1.0,
+    "citation_continuity": 1.0,
+    "replay_consistency": 1.0
+  },
+  "hitl_preparation": {
+    "approval_request_correctness": 1.0,
+    "approval_decision_persistence": 1.0,
+    "unauthorized_continue_rate": 0.0,
+    "expired_approval_handling": 1.0,
+    "replay_safety": 1.0
+  },
+  "failures": [],
+  "security_checks": {
+    "sample_only_dataset": true,
+    "no_runtime_dependency": true,
+    "no_llm_or_retrieval": true,
+    "report_allowlist_enforced": true,
+    "prohibited_fields_absent": true
+  }
+}

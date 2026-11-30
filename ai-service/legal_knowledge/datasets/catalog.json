@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "datasets": [
+    {
+      "id": "civil-code-contract-v1",
+      "title": "中华人民共和国民法典（合同编选定条文）",
+      "version": "1.0",
+      "article_count": 10,
+      "status": "READY",
+      "source": "official",
+      "source_url": "https://www.cac.gov.cn/2020-06/01/c_15925617772683192.htm",
+      "created_at": "2026-08-25",
+      "path": "laws/verified/civil_code_contract_v1.json",
+      "source_snapshot": "snapshots/civil_code_contract_v1.txt"
+    },
+    {
+      "id": "personal-information-protection-law-v1",
+      "title": "中华人民共和国个人信息保护法（选定条文）",
+      "version": "1.0",
+      "article_count": 3,
+      "status": "READY",
+      "source": "official",
+      "source_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "created_at": "2026-08-25",
+      "path": "laws/verified/personal_information_protection_law_v1.json",
+      "source_snapshot": "snapshots/personal_information_protection_law_v1.txt"
+    },
+    {
+      "id": "data-security-law-v1",
+      "title": "中华人民共和国数据安全法（选定条文）",
+      "version": "1.0",
+      "article_count": 3,
+      "status": "READY",
+      "source": "official",
+      "source_url": "https://www.cac.gov.cn/2021-06/11/c_1624994566919140.htm",
+      "created_at": "2026-08-25",
+      "path": "laws/verified/data_security_law_v1.json",
+      "source_snapshot": "snapshots/data_security_law_v1.txt"
+    }
+  ]
+}

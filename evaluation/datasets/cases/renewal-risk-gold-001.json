@@ -1,0 +1,21 @@
+{
+  "case_id": "renewal-risk-gold-001",
+  "category": "自动续期",
+  "description": "真实 Demo 合同自动续期风险 Gold Case。",
+  "contract": {
+    "filename": "citation_v1_gold_contract.pdf",
+    "document_id": "18",
+    "vector_document_id": "a48e95df-8db3-458c-a2eb-87b6458f0801"
+  },
+  "question": "请分析这份合同的自动续期风险",
+  "expected": {
+    "risk_keywords": ["自动续期", "续期"],
+    "risk_level": "medium",
+    "expected_pages": [3],
+    "expected_evidence_keywords": ["自动续期", "续期"],
+    "expected_sections": ["合同期限与续期条款"],
+    "expected_keywords": ["自动续期", "续期"],
+    "expected_risk_categories": ["自动续期"]
+  },
+  "notes": "已验证 Demo 合同 Gold annotation；页码和关键词用于确定性评测。"
+}

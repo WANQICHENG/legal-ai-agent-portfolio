@@ -1,0 +1,163 @@
+{
+  "version": "p2.5-v1",
+  "cases": 10,
+  "metrics": {
+    "article_recall_at_k": 1.0,
+    "law_accuracy": 1.0,
+    "version_accuracy": 1.0,
+    "wrong_law_rate": 0.2,
+    "citation_source_accuracy": 1.0
+  },
+  "results": [
+    {
+      "case_id": "breach-liability-577",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-585",
+        "cn-civil-code-2020-contract-v1-article-563",
+        "cn-civil-code-2020-contract-v1-article-497"
+      ]
+    },
+    {
+      "case_id": "breach-damages-584",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-585",
+        "cn-civil-code-2020-contract-v1-article-563",
+        "cn-civil-code-2020-contract-v1-article-564"
+      ]
+    },
+    {
+      "case_id": "liquidated-damages-585",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-585",
+        "cn-civil-code-2020-contract-v1-article-563",
+        "cn-civil-code-2020-contract-v1-article-564"
+      ]
+    },
+    {
+      "case_id": "termination-conditions-563",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-564",
+        "cn-civil-code-2020-contract-v1-article-563",
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-502"
+      ]
+    },
+    {
+      "case_id": "termination-period-564",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-564",
+        "cn-civil-code-2020-contract-v1-article-563",
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-509"
+      ]
+    },
+    {
+      "case_id": "payment-performance-509",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.0,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-civil-code-2020-contract-v1-article-577",
+        "cn-civil-code-2020-contract-v1-article-509",
+        "cn-civil-code-2020-contract-v1-article-584",
+        "cn-civil-code-2020-contract-v1-article-490",
+        "cn-civil-code-2020-contract-v1-article-496"
+      ]
+    },
+    {
+      "case_id": "personal-data-security-51",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.4,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-pipl-2021-v1-article-59",
+        "cn-data-security-law-2021-v1-article-29",
+        "cn-data-security-law-2021-v1-article-27",
+        "cn-pipl-2021-v1-article-51",
+        "cn-pipl-2021-v1-article-21"
+      ]
+    },
+    {
+      "case_id": "entrusted-data-security-59",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.6,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-data-security-law-2021-v1-article-29",
+        "cn-pipl-2021-v1-article-59",
+        "cn-data-security-law-2021-v1-article-31",
+        "cn-data-security-law-2021-v1-article-27",
+        "cn-pipl-2021-v1-article-21"
+      ]
+    },
+    {
+      "case_id": "personal-data-processing-21",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.6,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-pipl-2021-v1-article-59",
+        "cn-data-security-law-2021-v1-article-29",
+        "cn-pipl-2021-v1-article-21",
+        "cn-data-security-law-2021-v1-article-31",
+        "cn-data-security-law-2021-v1-article-27"
+      ]
+    },
+    {
+      "case_id": "data-security-duty-27",
+      "article_recall_at_k": 1.0,
+      "law_accuracy": 1.0,
+      "version_accuracy": 1.0,
+      "wrong_law_rate": 0.4,
+      "citation_source_accuracy": 1.0,
+      "returned_article_ids": [
+        "cn-data-security-law-2021-v1-article-27",
+        "cn-data-security-law-2021-v1-article-29",
+        "cn-data-security-law-2021-v1-article-31",
+        "cn-pipl-2021-v1-article-59",
+        "cn-pipl-2021-v1-article-21"
+      ]
+    }
+  ]
+}

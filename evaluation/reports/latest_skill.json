@@ -1,0 +1,42 @@
+{
+  "created_at": "2026-09-01T08:24:44.177690+00:00",
+  "total_cases": 3,
+  "results": [
+    {
+      "case_id": "skill-breach-review-001",
+      "skill_id": "breach_review",
+      "selected_skill": "breach_review",
+      "skill_selection_score": 1,
+      "risk_detection_score": 1,
+      "evidence_binding_score": 1,
+      "overall_skill_score": 1.0,
+      "status": "passed"
+    },
+    {
+      "case_id": "skill-payment-review-001",
+      "skill_id": "payment_review",
+      "selected_skill": "payment_review",
+      "skill_selection_score": 1,
+      "risk_detection_score": 1,
+      "evidence_binding_score": 1,
+      "overall_skill_score": 1.0,
+      "status": "passed"
+    },
+    {
+      "case_id": "skill-renewal-review-001",
+      "skill_id": "renewal_review",
+      "selected_skill": "renewal_review",
+      "skill_selection_score": 1,
+      "risk_detection_score": 1,
+      "evidence_binding_score": 1,
+      "overall_skill_score": 1.0,
+      "status": "passed"
+    }
+  ],
+  "summary": {
+    "skill_selection_accuracy": 1.0,
+    "risk_detection_accuracy": 1.0,
+    "evidence_binding_accuracy": 1.0,
+    "overall_skill_score": 1.0
+  }
+}

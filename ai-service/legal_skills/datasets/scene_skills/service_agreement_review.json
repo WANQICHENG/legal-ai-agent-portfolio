@@ -1,0 +1,42 @@
+{
+  "skill_id": "service_agreement_review",
+  "name": "Service Agreement Review",
+  "version": "v1.0",
+  "description": "Defines the review scope for general commercial service agreements.",
+  "status": "ACTIVE",
+  "contract_types": [
+    "Service Agreement",
+    "Professional Services Agreement"
+  ],
+  "review_dimensions": [
+    "scope",
+    "delivery",
+    "acceptance",
+    "payment",
+    "change_control",
+    "breach",
+    "liability",
+    "indemnity",
+    "intellectual_property",
+    "termination",
+    "dispute"
+  ],
+  "risk_taxonomy": [
+    "SCOPE_RISK",
+    "DELIVERY_RISK",
+    "ACCEPTANCE_RISK",
+    "PAYMENT_RISK",
+    "CHANGE_CONTROL_RISK",
+    "BREACH_RISK",
+    "LIABILITY_RISK",
+    "INDEMNITY_RISK",
+    "INTELLECTUAL_PROPERTY_RISK",
+    "TERMINATION_RISK",
+    "DISPUTE_RISK"
+  ],
+  "legal_scope": [
+    "civil_code_contract"
+  ],
+  "workflow_template": "contract_review_v1",
+  "output_schema": "risk_report_v1"
+}

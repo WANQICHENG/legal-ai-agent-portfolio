@@ -9,9 +9,8 @@ backend/data/documents/
 # Python
 ai-service/venv/
 ai-service/.venv/
-ai-service/__pycache__/
-ai-service/**/__pycache__/
-ai-service/.pytest_cache/
+__pycache__/
+.pytest_cache/
 ai-service/*.egg-info/
 ai-service/data/
 
@@ -25,6 +24,7 @@ ai-service/*/link_lists.bin
 # Local configuration
 .env
 *.local
+/exports/
 
 # IDE and OS
 .idea/

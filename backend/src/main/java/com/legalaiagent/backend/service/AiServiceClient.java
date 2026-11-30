@@ -94,6 +94,14 @@ public class AiServiceClient {
                 .body(responseType);
     }
 
+    public void deleteDocument(Long userId, String documentId) {
+        restClient.delete()
+                .uri(uriBuilder -> uriBuilder.pathSegment("documents", documentId).build())
+                .headers(headers -> applyInternalHeaders(headers, userId))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public void delete(String path, Long userId) {
         restClient.delete()
                 .uri(path)

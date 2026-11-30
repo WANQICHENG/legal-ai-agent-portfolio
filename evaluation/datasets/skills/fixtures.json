@@ -1,0 +1,8 @@
+{
+  "sample_only": true,
+  "fixtures": [
+    {"fixture_id": "payment-term-fixture", "evidence_id": "E1", "quote": "甲方应在收到发票后九十日内付款，逾期付款应承担违约金。"},
+    {"fixture_id": "renewal-term-fixture", "evidence_id": "E1", "quote": "本合同期满后自动续期；任一方应提前三十日书面通知不续约。"},
+    {"fixture_id": "breach-term-fixture", "evidence_id": "E1", "quote": "违约方应承担违约责任并赔偿损失，违约金为合同金额的百分之十。"}
+  ]
+}

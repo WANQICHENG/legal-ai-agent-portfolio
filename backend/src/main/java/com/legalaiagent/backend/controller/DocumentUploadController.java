@@ -2,6 +2,7 @@ package com.legalaiagent.backend.controller;
 
 import com.legalaiagent.backend.common.ApiResponse;
 import com.legalaiagent.backend.dto.DocumentUploadTaskResponse;
+import com.legalaiagent.backend.dto.ReviewConfigurationRequest;
 import com.legalaiagent.backend.entity.AnalysisTaskEntity;
 import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.exception.BusinessException;
@@ -21,7 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 @Slf4j
@@ -31,6 +34,15 @@ import java.util.UUID;
 public class DocumentUploadController {
     private static final String CONTRACT_REVIEW_SKILL = "commercial-legal.review";
     private static final Set<String> SUPPORTED_EXTENSIONS = Set.of(".pdf", ".txt");
+    private static final Set<String> SUPPORTED_SCENE_SKILLS = Set.of(
+            "generic",
+            "saas_contract_review",
+            "nda_review",
+            "service_agreement_review");
+    private static final Set<String> SUPPORTED_REVIEW_MODES = Set.of(
+            "comprehensive", "party_a", "party_b", "clause_focused", "custom");
+    private static final Pattern IDENTIFIER = Pattern.compile(
+            "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$");
 
     private final CurrentUserService currentUserService;
     private final DocumentService documentService;
@@ -42,8 +54,17 @@ public class DocumentUploadController {
     public ApiResponse<DocumentUploadTaskResponse> upload(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "skill", defaultValue = CONTRACT_REVIEW_SKILL) String skillName,
+            @RequestParam(value = "skillId", defaultValue = "generic") String skillId,
+            @RequestParam(value = "reviewMode", defaultValue = "comprehensive") String reviewMode,
+            @RequestParam(value = "focusDimensions", required = false)
+            List<String> focusDimensions,
+            @RequestParam(value = "customTopics", required = false)
+            List<String> customTopics,
             Authentication authentication) {
-        validate(file, skillName);
+        ReviewConfigurationRequest reviewConfiguration =
+                new ReviewConfigurationRequest(
+                        skillId, reviewMode, focusDimensions, customTopics);
+        validate(file, skillName, reviewConfiguration);
         byte[] content = readContent(file);
         Long userId = currentUserService.requireUserId(authentication);
         String vectorDocumentId = UUID.randomUUID().toString();
@@ -62,10 +83,24 @@ public class DocumentUploadController {
                 skillName);
         documentAnalysisProcessor.process(
                 task.getId(), userId, savedDocument.getId(), vectorDocumentId,
-                savedDocument.getFilename(), content, skillName);
+                savedDocument.getFilename(), content, skillName, reviewConfiguration);
 
         return ApiResponse.success(new DocumentUploadTaskResponse(
                 savedDocument.getId(), vectorDocumentId, task.getId(), task.getStatus()));
+    }
+
+    public ApiResponse<DocumentUploadTaskResponse> upload(
+            MultipartFile file,
+            String skillName,
+            Authentication authentication) {
+        return upload(
+                file,
+                skillName,
+                "generic",
+                "comprehensive",
+                List.of(),
+                List.of(),
+                authentication);
     }
 
     private byte[] readContent(MultipartFile file) {
@@ -117,7 +152,10 @@ public class DocumentUploadController {
         }
     }
 
-    private void validate(MultipartFile file, String skillName) {
+    private void validate(
+            MultipartFile file,
+            String skillName,
+            ReviewConfigurationRequest reviewConfiguration) {
         if (file.isEmpty() || file.getOriginalFilename() == null) {
             throw new BusinessException(400, "File is required");
         }
@@ -127,6 +165,59 @@ public class DocumentUploadController {
         }
         if (!CONTRACT_REVIEW_SKILL.equals(skillName)) {
             throw new BusinessException(400, "Unsupported analysis skill");
+        }
+        validateReviewConfiguration(reviewConfiguration);
+    }
+
+    private void validateReviewConfiguration(
+            ReviewConfigurationRequest configuration) {
+        if (!SUPPORTED_SCENE_SKILLS.contains(configuration.skillId())) {
+            throw new BusinessException(400, "Unsupported contract type");
+        }
+        if (!SUPPORTED_REVIEW_MODES.contains(configuration.reviewMode())) {
+            throw new BusinessException(400, "Unsupported review mode");
+        }
+        if ("generic".equals(configuration.skillId())
+                && (!"comprehensive".equals(configuration.reviewMode())
+                || !configuration.focusDimensions().isEmpty()
+                || !configuration.customTopics().isEmpty())) {
+            throw new BusinessException(
+                    400, "Generic review only supports comprehensive mode");
+        }
+        if ("clause_focused".equals(configuration.reviewMode())
+                && configuration.focusDimensions().isEmpty()) {
+            throw new BusinessException(
+                    400, "At least one focus dimension is required");
+        }
+        if (!"clause_focused".equals(configuration.reviewMode())
+                && !configuration.focusDimensions().isEmpty()) {
+            throw new BusinessException(
+                    400, "Focus dimensions are not allowed for this mode");
+        }
+        if (configuration.focusDimensions().size() > 20
+                || configuration.focusDimensions().stream()
+                .anyMatch(value -> value == null
+                        || !IDENTIFIER.matcher(value).matches())) {
+            throw new BusinessException(400, "Invalid focus dimension");
+        }
+        if ("custom".equals(configuration.reviewMode())
+                && configuration.customTopics().isEmpty()) {
+            throw new BusinessException(400, "Custom topics are required");
+        }
+        if (!"custom".equals(configuration.reviewMode())
+                && !configuration.customTopics().isEmpty()) {
+            throw new BusinessException(
+                    400, "Custom topics are not allowed for this mode");
+        }
+        if (configuration.customTopics().size() > 8
+                || configuration.customTopics().stream()
+                .anyMatch(value -> value == null
+                        || value.isBlank()
+                        || value.length() > 120)
+                || configuration.customTopics().stream()
+                .mapToInt(String::length)
+                .sum() > 600) {
+            throw new BusinessException(400, "Invalid custom topics");
         }
     }
 }

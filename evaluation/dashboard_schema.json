@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "legal-agent-benchmark-dashboard.schema.json",
+  "title": "Legal Agent Benchmark Dashboard Projection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_version",
+    "knowledge_version",
+    "generated_at",
+    "cases",
+    "metrics"
+  ],
+  "properties": {
+    "dataset_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "knowledge_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cases": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retrieval",
+        "citation",
+        "reasoning",
+        "consistency"
+      ],
+      "properties": {
+        "retrieval": {
+          "$ref": "#/$defs/metricGroup"
+        },
+        "citation": {
+          "$ref": "#/$defs/metricGroup"
+        },
+        "reasoning": {
+          "$ref": "#/$defs/metricGroup"
+        },
+        "consistency": {
+          "$ref": "#/$defs/metricGroup"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "metricGroup": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    }
+  }
+}

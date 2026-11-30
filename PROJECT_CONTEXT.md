@@ -1,255 +1,384 @@
 # legal-ai-agent 项目上下文
 
-## 1. 项目介绍
+## 项目介绍
 
-`legal-ai-agent` 是一个面向中国法律场景的学习型、作品展示型法律 AI Agent 系统，并为未来的商业化扩展预留清晰边界。项目以商事合同为首个落地场景，目标是构建一条真实可运行、可验证、可演进的合同智能分析链路，而不是只演示大模型对话能力。
+`legal-ai-agent` 是一个面向中国商事合同场景的 Legal AI Agent MVP，兼顾学习、作品展示和真实产品验证，并为未来商业扩展保留清晰边界。
 
-系统的核心流程是：用户上传合同，平台解析并建立索引；用户围绕合同提出问题；AI Agent 判断任务并分别检索合同证据和中国法律知识；系统基于检索证据生成包含引用、风险分析和行动建议的回答。
+当前主链路为：用户登录并上传合同，系统解析文档并建立合同级向量索引；用户发起合同分析或围绕指定合同提问；LangGraph Agent 规划任务、检索证据、执行法律推理和验证；系统最终返回结构化风险报告、Evidence Citation，并支持定位和高亮 PDF 原文。
 
-> **重要声明：** 本系统输出仅用于学习、研究和辅助分析，不构成正式法律意见，也不能替代执业律师的专业判断。涉及真实交易、诉讼、重大权益或时效事项时，应由合格法律专业人员复核原始材料、法律效力和最终结论。
+> 本系统输出仅用于学习、研究和辅助分析，不构成正式法律意见，不能替代执业律师。真实交易、诉讼、重大权益和时效事项必须由法律专业人员复核。
 
-## 2. 产品目标
+## Release Status
 
-### 2.1 核心目标
+**Release:** v0.3-mvp-release
 
-- 建立从合同上传、解析、检索到证据化回答的完整闭环。
-- 将通用大模型能力约束在可追溯证据之上，降低法律幻觉风险。
-- 同时展示 Java 业务系统、Python AI 服务、LangGraph Agent 和 RAG 工程能力。
-- 通过工程层、Agent Runtime 和 Legal Skill Layer 分层，使法律方法论能够独立演进。
-- 从单一商事合同场景起步，逐步扩展到更丰富的中国法律业务。
+Completed:
 
-### 2.2 MVP 成功标准
+- N1 Evaluation
+- N2 Gold Dataset
+- N3 Observability
+- N4 Legal Knowledge RAG
+- N5 Legal Skill Layer
+- N6 Demo Polish
 
-- 用户可以注册、登录，并且只能访问自己的合同、会话和问答记录。
-- 用户可以上传文本型 PDF 或 DOCX 合同，查看解析与索引状态。
-- 用户可以针对指定合同提问，并收到普通 HTTP 响应。
-- 回答同时使用合同证据和经核验的中国法律知识；证据不足时明确说明限制。
-- 每项关键结论能够定位到合同条款或法律依据，风险和建议与证据保持关联。
-- 系统不虚构法条名称、条文编号、合同条款或来源位置。
+This release packages the completed MVP capabilities without changing the public API contract, Agent feature-flag defaults, or production reasoning behavior.
 
-## 3. 用户场景
+## v0.4 Development Checkpoint State
 
-### 3.1 目标用户
+Development after the v0.3 release has established the following foundations:
 
-- 希望快速理解合同内容及风险的个人或中小企业用户。
-- 需要合同初筛、问题定位和研究辅助的法律从业者。
-- 希望学习法律 AI、Agent 编排和 RAG 工程实践的开发者。
-- 评估项目工程能力和产品思考的作品集访问者。
+- Offline deterministic legal-agent, legal-retrieval, legal-reasoning,
+  Citation, consistency, and Skill evaluation.
+- Versioned Chinese legal knowledge with 3 official-source documents, 16
+  selected verified articles, source snapshots, SHA-256 hashes, authority,
+  dates, version, and effect status.
+- Explicit staged legal indexing from `legal_laws_staging` to `legal_laws`,
+  plus fail-closed provenance checks across document, article, vector,
+  retriever, Evidence, and Citation layers.
+- Legal-aware retrieval and legal Citation validation while contract retrieval
+  remains scoped by `user_id + document_id` in `legal_documents`.
+- Versioned scene Skill definitions, Registry, Resolver,
+  `SkillWorkflowContext`, `AgentExecutionContext`, and runtime metadata adapter
+  for `saas_contract_review:v1.0`, `nda_review:v1.0`, and
+  `service_agreement_review:v1.0`.
 
-### 3.2 MVP 主流程
+Phase P3.7 activates immutable professional behavior policies for the three
+existing scene Skills. The policies deterministically influence contract
+retrieval topics, legal retrieval scope, allowed risk taxonomy, and
+recommendation focus while preserving the existing Graph, Evidence binding,
+Legal Citation provenance, Verifier, and runtime budgets.
 
-1. 用户注册并登录系统。
-2. 用户上传文本型 PDF 或 DOCX 商事合同。
-3. 系统校验文件归属，解析正文并保留页码、段落和条款等定位信息。
-4. AI 服务切分文本、生成 Embedding，并写入该用户合同对应的向量集合。
-5. 用户进入合同会话并提出法律问题。
-6. Agent 识别任务类型和法律领域，改写检索问题。
-7. Agent 分别检索合同内容与中国法律知识，并对候选证据进行重排。
-8. Agent 检查证据是否充分，生成回答、风险项和建议。
-9. 系统校验引用完整性，向用户展示答案及可定位的引用来源。
+Phase P3.8 adds an independent internal Review Mode layer with Comprehensive,
+Party A, Party B, Clause Focused, and bounded Custom modes. Scene Skill and
+Review Mode remain separately versioned explicit trusted inputs. Their
+immutable composition can preserve or narrow Skill dimensions but cannot
+expand legal scope, risk taxonomy, Evidence, Citation, or provenance controls.
+At the P3.8 checkpoint, the frontend, Spring backend, public API, database,
+Agent Graph, Citation Builder, and Verifier remained unchanged. Multi-turn,
+minimum HITL, Evaluation Dashboard, API/UI mode selection, and real
+task-progress enhancement remained future work. Deterministic fixture scores validate configuration behavior and
+must not be described as production DeepSeek or legal accuracy.
 
-### 3.3 MVP 边界
+Phase P3 finalizes the Professional Legal Skill Workflow across the product API
+and UI: scene-specific review, Party perspective review, Clause-focused review,
+structured primary risk categories, Evidence-grounded reasoning, and verified
+legal citations. Focused output remains constrained by trusted Skill and Review
+Mode policy, while legal claims fail closed without retrieved and verified Legal
+Evidence. Validated on finite acceptance scenarios; not production-scale
+reliability evidence.
 
-MVP 聚焦商事合同问答与基础合同审查，支持文本型 PDF 和 DOCX。首版不包含扫描件 OCR、SSE 流式问答、复杂多 Agent 协作、第三方商业法律数据库、自动出具正式法律意见、全法律领域覆盖或大规模多租户商业运维能力。
+## 多轮审查与作品演示
 
-## 4. 系统架构
+- P4 引入会话与消息持久化、风险发现账本、带预算的风险记忆，以及人工审批请求、决策和执行门禁。每次发起新的 Agent 执行，输入由当前合同、有限的历史和可用风险上下文组成。
+- P5 将合同类型与审查视角暴露给用户，并在任务页展示风险、证据和信任状态。任务页可在保留 PDF 的同时围绕风险项发起内嵌追问，引用来自当前合同或可校验的法律依据。
+- 审批决策记录人工意见。后续执行由用户显式发起，并由服务端检查权限和审批状态。
+- 本地真实验收覆盖合成 SaaS 合同审查、两轮回复和历史恢复。内嵌追问的新版路径已有确定性测试和本地 PDF 只读验证。完整真实模型三轮验收和生产数据库验证仍待完成。
+- 内嵌追问的防重复提交使用单服务实例内的保护。多实例并发、跨步骤持久化的一致性和失败恢复仍需验证。
 
-### 4.1 三层架构边界
+## Known Limitations
 
-#### 工程层（自主实现）
+- The verified legal dataset is intentionally small (3 documents / 16 selected articles) and is not a production legal database or an automatically updated source of current law.
+- OCR is not implemented.
+- The system is not prepared for commercial deployment or large-scale multi-tenant operation.
+- Outputs are not formal legal advice and require professional legal review.
 
-负责产品运行、安全、数据和部署，包括 Vue 3 前端、Spring Boot 业务后端、FastAPI AI 服务、MySQL、Redis、JWT、文件存储与 Docker 部署。工程层不依赖某个特定法律技能库的目录结构。
+## 产品目标与边界
 
-#### AI Agent Runtime（自主实现）
+当前 MVP 目标：
 
-负责 LangGraph 状态管理、节点执行、条件路由、工具调用、失败重试、证据检查和结果组装。Runtime 只定义“如何执行任务”，不把具体领域的合同审查规则硬编码进通用节点。
+- 建立合同上传、解析、索引、分析、报告和引用展示的完整闭环。
+- 以真实合同 Evidence 约束模型结论，降低引用伪造和跨合同污染风险。
+- 向律师和企业用户提供可直接阅读的结构化风险报告。
+- 展示 Vue、Spring Boot、FastAPI、LangGraph、RAG 和 LLM 的端到端工程能力。
+- 保持工程层、Agent Runtime 和 Legal Skill Layer 解耦。
 
-#### Legal Skill Layer（参考并自主沉淀）
+当前聚焦中国商事合同问答与合同风险审查，不承诺覆盖全部法律领域。Citation 以合同原文 Evidence 为核心；完整中国法律知识 RAG、OCR、复杂多 Agent、大规模多租户和第三方商业法律数据库属于后续能力。系统不会自动形成可直接依赖的正式法律意见。
 
-负责“如何进行中国法律分析”，包括合同审查流程、法律领域分类、风险评价方法、检索策略、引用规范和质量门禁。该层通过版本化规则、提示模板、领域配置和评估集被 Runtime 调用，能够独立更新和接受法律专业人员审核。
+## 架构设计原则
 
-### 4.2 组件职责
+### 工程层
 
-| 组件 | 技术 | 主要职责 | 明确不负责 |
-| --- | --- | --- | --- |
-| Web 前端 | Vue 3 | 注册登录、合同管理、解析状态、问答交互、风险与引用展示 | 直接调用模型、直接访问向量库 |
-| 业务后端 | Spring Boot 3、Java 21、MyBatis-Plus | API 入口、JWT、安全授权、用户数据隔离、合同元数据、会话与问答记录、AI 服务编排 | Embedding、向量检索、LangGraph 执行 |
-| AI 服务 | Python、FastAPI、LangChain、LangGraph | 文档处理、切分、Embedding、检索、Rerank、Agent 编排、DeepSeek 调用 | 用户认证、核心业务数据所有权、对公网暴露业务 API |
-| 关系数据库 | MySQL | 用户、合同元数据、解析任务、会话、问答、结构化风险和引用记录 | 保存向量或大文件正文 |
-| 缓存与短期状态 | Redis | 缓存、幂等控制、限流辅助、短期任务状态 | 作为长期业务事实来源 |
-| 向量数据库 | ChromaDB | 合同文本块与法律知识块的向量索引和元数据过滤 | 用户权限决策、法律效力判断 |
-| 模型服务 | DeepSeek API | 意图识别、问题改写、证据综合与结构化生成 | 充当未经检索验证的法律事实来源 |
+- Vue 3 前端负责登录、合同工作台、上传、任务与 Agent 工作区、风险报告和 PDF Citation。
+- Spring Boot 是浏览器唯一业务入口，负责 JWT、用户隔离、合同与任务生命周期、文件访问和 AI 安全代理。
+- FastAPI 是内部 AI 服务，接收 Spring Boot 已校验的用户及合同上下文。
+- MySQL 保存用户、合同、分析任务、会话、风险发现与审批记录。
+- ChromaDB 保存合同向量及 Evidence metadata。
 
-Spring Boot 是前端访问后端能力的唯一业务入口。FastAPI 作为内部 AI 服务，由 Spring Boot 携带已完成授权校验的用户、合同和任务上下文调用。即使 AI 服务接收到用户标识，也不得替代业务后端执行最终权限判断。
+### AI Agent Runtime
 
-### 4.3 数据与调用流
+Runtime 负责 LangGraph 状态、节点、路由、工具调用、执行轨迹、错误诊断和结果组装。Agent Core v2 将合同分析拆分为 Planner、Evidence Collector、Legal Reasoner 和 Verifier，节点通过结构化状态交换数据，并以用户和合同作用域约束检索工具。
 
-```mermaid
-flowchart LR
-    U[用户] --> V[Vue 3]
-    V -->|JWT + HTTP| B[Spring Boot]
-    B --> M[(MySQL)]
-    B --> R[(Redis)]
-    B -->|内部 API| A[FastAPI / LangGraph]
-    A --> C[(ChromaDB)]
-    A --> D[DeepSeek API]
-    A --> K[Legal Skill Layer]
-    B -->|结构化回答| V
-```
+### Legal Skill Layer
 
-合同正文进入 AI 服务前必须带有业务后端确认的合同标识和用户作用域。合同向量元数据至少保留 `userId`、`contractId`、文件版本、页码或段落位置、条款标题和文本块标识，以便隔离检索和生成引用。
+Legal Skill Layer 负责合同审查方法、领域分类、风险分析流程、检索策略、引用规范和质量门禁。Skill Definition 与 Executor 可独立注册、版本化和测试。
 
-### 4.4 服务接口方向约定
+项目参考 [claude-for-legal-ZH](https://github.com/CSlawyer1985/claude-for-legal-ZH) 的中国法律工作流方法，但不复制其外部运行代码，也不以其架构替代本项目工程层。引入内容需要记录许可证和来源，并经过测试与法律专业复核。
 
-本阶段不定义真实 API 或数据库表。后续接口设计遵循以下方向：
+## Current Implementation Status
 
-- 浏览器只调用 Spring Boot，不直接调用 FastAPI、DeepSeek 或 ChromaDB。
-- Spring Boot 保存业务事实和最终问答记录，FastAPI 返回一次 Agent 执行的结构化结果。
-- AI 问答结果至少包含 `answer`、`riskItems`、`citations` 和 `evidenceStatus`。
-- `citations` 必须区分合同引用与法律依据，并携带可回溯到原文的定位元数据。
-- `evidenceStatus` 用于表达证据充分、部分充分、冲突或不足，前端不得把降级结果展示为确定结论。
+### Frontend
 
-## 5. Agent 设计原则
+已完成：
 
-### 5.1 基本原则
+- Vue 3 + TypeScript 应用与登录。
+- Dashboard 和合同 Upload。
+- Task Workspace 与 Agent Workspace。
+- Structured Risk Report UI。
+- Evidence Citation、PDF 页码跳转和原文高亮。
+- 合同搜索、分页及删除交互。
 
-- **证据先于结论：** 未检索到的内容不能作为确定事实写入回答。
-- **任务先分类：** 区分合同事实查询、条款解释、风险审查、法律研究和超出范围的问题。
-- **合同与法律分轨：** 合同原文回答“约定了什么”，法律知识回答“法律如何规定”，最终再综合分析。
-- **结构化状态：** 节点通过 Agent State 交换可检查的数据，避免仅依赖不可观测的长提示词。
-- **可降级：** 检索失败、证据冲突、法条效力不明或问题超出范围时，返回限制说明和补充材料建议。
-- **可审计：** 保存检索查询、证据标识、模型版本、技能版本和最终引用，支持复盘与评估。
-- **人工复核优先：** 高风险、重大金额、争议解决和时效相关结论必须提示专业复核。
+### Backend
 
-### 5.2 LangGraph 流程
+已完成：
+
+- Spring Boot API Gateway 和 JWT。
+- User isolation。
+- Document 与 AnalysisTask lifecycle。
+- 原始文件访问控制。
+- Secure AI proxy 与内部服务 Token。
+- 用户和 document scope 安全传递。
+- Document 删除生命周期编排。
+
+### AI
+
+已完成：
+
+- FastAPI 和 Agent Core v2。
+- LangGraph workflow。
+- Contract Review Skill。
+- Planner、Legal Reasoner 和 Verifier。
+- DeepSeek 普通调用与 JSON 输出隔离。
+- Evidence verification、安全绑定和 Structured Legal Risk Report。
+- Failure observability。
+
+### RAG
+
+已完成：
+
+- 合同解析、切分、Embedding 和 ChromaDB vector indexing。
+- `user_id + document_id` scoped retrieval。
+- PDF page、chunk index、filename 和 quote 等 Citation metadata。
+- 单合同 Evidence 隔离。
+- 删除后的向量 scope 复查。
+
+## Current MVP Architecture
 
 ```mermaid
 flowchart TD
-    S[接收问题与合同上下文] --> I[意图识别与法律领域分类]
-    I --> Q[问题拆解与检索改写]
-    Q --> CR[合同证据检索]
-    Q --> LR[中国法律知识检索]
-    CR --> RR[Rerank 与证据去重]
-    LR --> RR
-    RR --> E{证据是否足够且一致}
-    E -->|是| G[生成回答、风险与建议]
-    E -->|部分充分| DG[生成受限回答并声明缺口]
-    E -->|不足或冲突| F[拒绝确定性结论并建议补充材料]
-    G --> C[引用完整性与法律时效校验]
-    DG --> C
-    F --> O[组装结构化结果]
-    C --> O
+    U[Browser] --> F[Vue 3 Frontend]
+    F -->|JWT / HTTP| B[Spring Boot Backend]
+    B --> M[(MySQL)]
+    B --> FS[(Document Storage)]
+    B -->|X-Service-Token + X-User-Id| A[FastAPI AI Service]
+    A --> G[LangGraph Agent Core v2]
+    G --> S[Contract Review Skill]
+    G --> C[(ChromaDB)]
+    G --> D[DeepSeek API]
+    A -->|LegalRiskReport + Evidence| B
+    B --> F
+    F --> P[PDF Citation / Highlight]
 ```
 
-合同检索与法律检索在逻辑上独立，可在实现阶段并行执行。具体节点是否调用法律检索由任务类型决定，但任何包含法律结论、法条编号或效力判断的回答都必须经过法律知识检索和引用校验。
-
-### 5.3 Agent State 概念模型
-
-| 状态域 | 内容 |
+| 组件 | 当前职责 |
 | --- | --- |
-| 请求上下文 | 用户标识、合同标识、会话标识、原始问题 |
-| 任务理解 | 任务类型、法律领域、拆解后的子问题、改写查询 |
-| 合同证据 | 文本块、条款位置、相关性得分、合同版本 |
-| 法律证据 | 法规名称、条文、效力状态、公布与施行信息、来源定位、相关性得分 |
-| 检索状态 | 检索轮次、工具结果、证据充分性、冲突与缺口 |
-| 生成结果 | 回答正文、风险项、建议、引用、证据状态 |
-| 运行状态 | 节点轨迹、重试次数、模型与技能版本、错误信息 |
+| Frontend | 登录、合同管理、上传、任务轮询、Agent 交互、风险报告、Citation 与 PDF 定位 |
+| Backend | JWT、ownership、业务数据、任务状态、文件生命周期和 AI 安全代理 |
+| AI Service | 文档处理、向量索引、合同检索、LangGraph、Skill 和 Evidence 验证 |
+| MySQL | 用户、Document、AnalysisTask 等业务事实 |
+| ChromaDB | 带用户和合同作用域的 chunks 与 Evidence metadata |
+| DeepSeek | 受 Prompt、JSON Schema 和 Evidence 上下文约束的规划、推理与验证 |
 
-节点应尽量输出明确的结构化字段。错误分为可重试的基础设施错误、可降级的检索不足和必须终止的权限或数据一致性错误；权限错误不得通过重试或模型推理绕过。
+浏览器不直接访问 AI Service、DeepSeek 或 ChromaDB。Spring Boot 验证用户身份和 Document ownership 后，通过内部认证传递可信 `X-User-Id`；合同审查必须同时传递当前向量 `document_id`，禁止退化为检索同一用户的全部合同。
 
-## 6. RAG 设计原则
+## Agent、RAG 与 Citation 原则
 
-### 6.1 双知识域隔离
+- **证据先于结论：** 未进入 Evidence 集合的合同内容不能作为确定事实引用。
+- **合同级隔离：** 审查检索必须同时满足当前 `user_id` 和 `document_id`。
+- **程序绑定引用：** Retriever 产生真实 Evidence，模型只返回 Evidence ID，由程序绑定 filename、page、chunk 和 quote。
+- **模型不可控制来源：** 模型不得覆盖 `document_id`、filename、page、chunk、quote 或 sources。
+- **安全降级：** 当前合同没有 Evidence 时返回空证据报告，不得跨合同 fallback。
+- **真实定位：** 页码来自解析 metadata；缺失时明确不可用，禁止推测。
+- **引用分层：** 风险项的 `ContractEvidence[]` 与报告级 sources 分开表达。
+- **删除一致性：** 向量删除后使用同一 scope 复查；仍有 chunks 时 Backend 不继续删除业务记录。
+- **可观测且不泄密：** 记录失败节点和安全诊断字段，不记录完整合同、完整模型响应或密钥。
+- **法律依据：** 后续法律知识库必须权威、可核验并保留版本及效力状态；模型固有知识不视为法律依据。
+- **人工复核：** 高风险、重大金额、争议解决和时效结论必须提示专业复核。
 
-- **合同知识库：** 按用户、合同和文件版本隔离，只保存用户有权访问的合同文本块与定位元数据。
-- **法律知识库：** 保存经核验的现行中国法律、行政法规、司法解释等小型权威语料，作为共享只读知识域。
-- 两类证据使用不同集合、元数据模型和引用格式，禁止把合同约定误标成法律规则，或把通用法律规则误写成合同原文。
+## MVP Validation Result
 
-### 6.2 摄取与检索
+已完成：
 
-- 保留原始文档与解析版本之间的映射，切分优先尊重标题、条款、款项和页码边界。
-- Embedding 只负责召回候选证据；Reranker 结合问题、领域、来源权威性和文本匹配进行重排。
-- 检索问题不能只照搬用户口语，应进行法律概念归一、同义表达扩展和必要的子问题拆解。
-- 允许递进检索：首次召回不足时调整查询和过滤条件，但限制轮次并记录每轮结果。
-- 生成器只能消费进入证据集合的内容；模型固有知识可用于语言组织，不能被标注为已核验法律依据。
+1. **M1 Demo Stability**：稳定启动、环境预检、DIRECT 网络模式和真实 Agent 演示验证。
+2. **M2 Product UI**：合同工作台、任务与 Agent 工作区、风险报告和 Citation/PDF 产品化展示。
+3. **M2.1 Document Delete Lifecycle**：ownership、AI 向量删除、任务与 Document 删除、文件清理及孤儿 chunk 防护验证。
+4. **M3 Agent Demo**：Browser → Backend → AI Service → LangGraph → DeepSeek → Risk Report → Citation → PDF Highlight 完整链路验证。
 
-### 6.3 法律知识质量
+验证结果包括 Agent Core v2 和 DeepSeek 真实调用成功、Evidence Binding 保留真实来源、Citation 跳转和高亮成功、同用户多合同保持 document scope 隔离，以及删除流程未影响其他合同且没有残留 scoped chunks。
 
-MVP 使用自建、小型、权威且可核验的中国法律知识库，优先纳入与商事合同高频问题相关的现行法条和司法解释。每条法律语料至少保留：法规名称、发布机关、来源链接或文件标识、公布日期、施行日期、效力状态、条文编号、原文位置、采集与复核时间。
+## Current Evaluation Status
 
-引用具体法条、司法解释、诉讼时效或版本敏感规则前，必须确认来源、条文内容和当前效力。存在修订、废止、适用冲突或无法验证时，应明确标记，不得用模型记忆补全。
+已完成 Phase N1 基础能力：
 
-### 6.4 引用和降级规则
+- Evaluation Framework：独立调用现有 Agent HTTP API，不改变生产执行路径。
+- Case Schema：使用简单 JSON 描述问题、风险分类、期望页码和必需关键词。
+- Metric Definition：确定性的 Risk Detection、Citation 和 Structure 三项 `0/1` 指标。
+- Report Generation：聚合 Case 结果并生成 JSON 报告。
+- Mock Testing：测试不调用真实 DeepSeek，也不依赖生产合同数据。
 
-- 合同引用应能定位到合同版本及页码、条款或段落；无法稳定识别条款编号时使用文本块和页码定位。
-- 法律引用应展示法规全称、条文编号、效力信息和来源；只找到二手解读时不得冒充法条原文。
-- 每个关键风险和建议应关联支持它的引用，而不是在回答末尾堆放无对应关系的来源列表。
-- 没有足够证据时返回“证据不足”或“需进一步核验”，并说明缺少的合同材料或法律来源。
-- 当合同约定与强制性法律规范可能冲突时，分别展示两类证据并提示人工审查。
+N1 是面向基础回归和作品展示的黑盒评测层。更完整的 Gold Evidence、法律质量评审、运行方差和可靠性指标仍按后续路线演进。
 
-## 7. Legal Skill Layer 设计
+Phase N2.1 Dataset 状态：
 
-### 7.1 定位与边界
+- 已定义统一 Gold Case JSON Schema。
+- 已建立付款、自动续期、违约责任、验收和解除终止五类 sample-only Case。
+- 已建立 Contract Registry 和人工绑定生命周期；未绑定模板的合同 ID 保持 `null`。
+- Dataset 校验测试为自动 Runner 提供稳定数据基础。
 
-Legal Skill Layer 是可版本化、可测试、可由法律专业人员审核的领域能力层。它向 Agent Runtime 提供任务分类、分析步骤、风险维度、检索策略、引用规则和输出质量门禁，但不承担 HTTP 服务、用户认证、数据库访问或 LangGraph 调度。
+Phase N2.2 Real Agent Evaluation 状态：
 
-项目参考 [claude-for-legal-ZH](https://github.com/CSlawyer1985/claude-for-legal-ZH) 的中国法律工作流设计，重点吸收以下方法：
+- Runner 通过现有 Backend JWT Agent 代理观察生产输出，不复制 Agent 调用逻辑。
+- 仅允许 `citation_v1_gold_contract.pdf`、Database Document 18、指定 Vector Document 和 User 1。
+- JWT 仅从 `EVALUATION_JWT_TOKEN` 读取，缺失或越界时在请求前安全失败。
+- 报告包含 run ID、时间、固定合同、Case 得分和通过/失败汇总。
 
-- 合同审查的分阶段流程和质量门禁。
-- 风险定性、风险敞口、发生概率、可规避性、商业权衡和紧迫性等多维评价思想。
-- 查询改写、分层关键词和递进检索策略。
-- 法条原文、外部检索结果和模型知识的来源分层。
-- 对法条、司法解释和时效问题进行独立效力核验。
-- 将法律风险与商业或操作摩擦分开表达。
+Phase N2.3 Real Gold Dataset 状态：
 
-### 7.2 自主实现原则
+- Registry 已登记首个经过真实 Demo 验证的 Gold Contract：`citation_v1_gold_contract.pdf`。
+- 已建立付款、自动续期、违约责任三个 Real Gold Case，期望页分别为 2、3、4。
+- Schema 以可选字段兼容旧 Case，并支持 `expected_keywords` 与 `expected_risk_categories`。
+- 已增加严格确定性的 Evidence Page Match 与 Evidence Keyword Match，不使用 LLM Judge、Embedding 或模糊匹配。
+- 生产 Agent、Prompt、Retriever、模型配置和 Feature Flag 均未改变。
 
-- 参考项目不是本系统的完整应用，也不作为工程框架或 Agent Runtime 直接嵌入。
-- 只采用适合本项目且能够验证的方法论；规则需转化为本项目自己的技能定义、测试样例和版本记录。
-- 模型知识永远不等同于经核验法律来源。
-- 引入具体内容前检查其许可证、文件许可范围和归属要求；保留来源说明，避免无来源复制。
-- 法律技能变更需要同步更新评估集，并由具备相应能力的人员复核。
+## Current Reliability Status
 
-### 7.3 首期技能范围
+Phase N3.1 Agent Execution Trace 已完成：
 
-- 商事合同类型及常见法律领域分类。
-- 合同主体、标的、价款、履行、违约、解除、担保、争议解决等高频条款检查。
-- 合同事实问答与条款定位。
-- 基于证据的风险等级、理由、影响和行动建议。
-- 合同引用与中国法律依据引用的格式和质量检查。
+- 每次 Agent Core 运行生成内部 `AgentRunTrace` 和唯一 `run_id`。
+- Planner、LegalReasoner、Verifier 记录节点状态、UTC 时间和耗时。
+- 失败节点只记录 `LLM_ERROR`、`TIMEOUT`、`RETRIEVAL_ERROR`、`VALIDATION_ERROR` 或 `UNKNOWN`。
+- Trace 保存在有界进程内存并输出安全结构化日志。
+- Trace 不进入 AgentState、LegalRiskReport、AgentSkillChatResponse 或浏览器返回结构。
+- Trace 不保存用户问题、Prompt、合同正文、Evidence quote、模型响应、JWT、Token 或 API Key。
+- 原有节点执行顺序、异常传播和 Agent 输出保持不变。
 
-后续再扩展劳动用工、公司治理、隐私数据、知识产权和争议解决等领域，不在 MVP 中承诺全领域准确性。
+Phase N3.2 LLM Metrics & Cost Tracking 已完成：
 
-## 8. 开发阶段规划
+- LLM 指标覆盖 Planner、LegalReasoner 和 Verifier，且不修改节点执行逻辑。
+- `LLMCallMetric` 仅保存 run、node、model、duration、provider usage、success 和安全错误分类。
+- `AgentRunMetrics` 聚合调用数、provider token、LLM 调用耗时和可选成本估算。
+- Token 只读取 DeepSeek/OpenAI 风格 `response.usage`；缺失时为 `null`，禁止自行估算。
+- 成本费率通过 `ModelCostCalculator` 显式配置；没有模型价格配置时为 `null`。
+- Evaluation 报告支持可选 `runtime_metrics`，旧评分字段和评分规则保持不变。
+- Prompt、Retriever、Vector Store、Feature Flag 和 Agent API schema 均未改变。
 
-### 阶段 1：文档与工程骨架
 
-建立架构决策、仓库目录、基础服务、环境配置约定、Docker 本地开发编排和最小健康检查。
+Phase N3.3 Unified Agent Benchmark Report 已完成：
 
-### 阶段 2：业务基础能力
+- Evaluation 将 Risk、Citation、Structure、Evidence Page 和 Evidence Keyword 得分与 Trace、LLM usage、成本估算聚合为统一 Case Benchmark。
+- CLI 新增 `--report-mode benchmark`；默认 `score` 模式和 `latest.json` 保持兼容，Benchmark 单独写入 `latest_benchmark.json`。
+- Runtime 失败时保留质量指标并明确标记失败；缺失 Trace、token 或成本时字段保持 `null`。
+- Benchmark 只保存 ID、score、status、duration、token count 和 cost，不保存问题、Prompt、合同正文、Evidence quote、模型响应或凭据。
+- 该能力仅扩展 Evaluation/Observability 聚合，不改变 Agent 行为或 API schema。
+## Current Legal Knowledge Status
 
-实现用户注册登录、JWT 鉴权、用户级数据隔离、合同上传、文件元数据、解析任务状态、会话与问答基础模型。
+Phase N4.1 Legal Knowledge Base Foundation 已完成：
 
-### 阶段 3：合同解析与向量化
+- 已建立独立的 `LegalArticle` 数据模型、JSON Schema、Dataset Registry、Loader 和严格 Validator。
+- 已提供 3 条 `sample_only` 民法典合同编示例，用于验证合同履行、合同解除和违约责任的数据结构。
+- 校验覆盖必填字段、严格类型、状态枚举、非空条文、ISO 日期、重复 Article ID 和 Registry 路径边界。
+- 法律知识数据不包含用户合同、生产 Document ID、Prompt、模型输出或凭据，也不自动连接或下载外部法律数据。
+- 示例文本不是完整法律语料；进入真实检索和产品使用前必须对照权威现行来源进行人工法律核验。
 
-实现文本型 PDF/DOCX 解析、结构化切分、Embedding、ChromaDB 索引、幂等重建和合同文本定位验证。
 
-### 阶段 4：合同问答 Agent
 
-实现 LangGraph 基础状态与节点、合同检索、Rerank、证据充分性判断、问答生成、合同引用和端到端展示。
+Phase N4.2 Legal Knowledge Vector Index + Retriever Foundation 已完成：
 
-### 阶段 5：中国法律知识 RAG
+- 已建立固定 collection `legal_laws` 的独立 `LegalVectorStore`，默认使用 `./data/legal_chroma`，与合同 `legal_documents` 隔离。
+- Indexer 使用稳定 Article ID 和 Chroma upsert，重复初始化不会增加重复向量。
+- 初始化脚本读取本地 Registry，并通过依赖注入复用现有 `get_embedding_model()`；未创建新的 Embedding provider 或修改生产 Embedding 配置。
+- `LegalRetriever` 返回结构化 Article result 和余弦相似度分数，支持 `category`、`status` 基础 metadata filter。
+- 法律向量 metadata 仅包含 Article ID、法律名称、条文编号、类别、状态、生效日期和来源，不包含用户或合同作用域字段。
+- N4.3 已将 Legal Retriever 接入 Agent Core v2：合同 Evidence 与 Legal Evidence 独立检索、分开编号并在内部合并。
+- Reasoner 仅可通过 L 编号引用检索到的法律依据；Verifier 对法律 Evidence ID 和支持性进行 fail-closed 校验。
+- 法律检索异常时降级到既有合同证据流程，不查询或回退到合同 collection；公开 Agent API 和 LegalRiskReport schema 保持不变。
+- 报告级 sources 支持独立的 legal Citation metadata；合同 Citation 结构和 ContractEvidence 程序绑定保持兼容。
+- N4.2 当时使用 sample-only 语料。后续版本引入经来源校验的有限条文和法律引用展示，语料范围见上方 v0.4 检查点。
 
-建立经核验的小型权威法律知识库，实现法律领域路由、双路检索、法条效力元数据、法律引用和证据冲突处理。
+Phase N4.4 Legal Citation Generation and Evidence Binding 已完成：
 
-### 阶段 6：合同审查与质量体系
+- 已增加内部 LegalCitation 模型和确定性 Citation Builder；Citation metadata 只能复制自 LegalEvidenceEntry。
+- Citation Validator 对 evidence ID、article ID、法律名称、条号、状态、生效日期和来源做严格一致性校验，不自动修复。
+- 每个 VerifiedRiskIssue 通过 RiskEvidenceBinding 分开保存合同 E 编号与法律 L 编号。
+- 普通合同事实风险允许仅绑定合同 Evidence；明确法律判断缺少 Legal Citation 时继续 fail closed。
+- Report Adapter 在输出前重新校验内部 Citation，合同 sources 保留旧字段并增加 type=contract 判别字段，法律 sources 仅输出身份与来源 metadata，不输出法律全文。
+- LegalRiskReport、ContractEvidence、Agent API、Contract Retriever、collection 和 Feature Flag 默认值均未改变。
 
-实现 Legal Skill Layer 首批技能、结构化风险报告、风险与商业摩擦分离、评估数据集、引用准确率和检索质量评测。
+## Current Legal Skill Layer Status
 
-### 阶段 7：扩展与商业化准备
+Phase N5.1 Legal Skill Layer Foundation 已完成：
 
-根据验证结果逐步增加 OCR、SSE 流式交互、异步任务、第三方法律数据库、可观测性、成本控制、内容安全、审计、租户化和更多法律领域。
+- 已创建独立的 legal_skills 声明式配置包，与现有生产 app/skill 和 Agent Core Runtime 解耦。
+- LegalSkill 纯数据模型包含 ID、分类、版本、状态、风险维度、分析步骤、证据需求和输出 Schema。
+- Loader 与 Validator 严格拒绝缺失字段、非法版本/状态、错误证据类型、无效输出 Schema 和敏感运行时字段，不自动修复。
+- 独立 Registry 支持加载、查询和确定性列举 Skill metadata，并拒绝重复 skill_id。
+- 已提供付款、续约和违约三个 sample_only 模板；模板不包含法条、合同文本、客户数据或可执行法律规则。
+- 当前 Framework 未接入 Planner、Reasoner、Verifier、Graph、Runner、生产 Skill Executor 或 Evaluation。
+- 未来 Skill 将提供经专业审核和 Evaluation 验证的审查工作流，但必须经过独立显式集成阶段才能影响 Agent Runtime。
 
-## 9. 当前状态
+Phase N5.2 Contract Review Skill Execution Framework 已完成：
 
-项目当前处于架构初始化阶段。现阶段仅建立项目上下文和对外说明文档，尚未创建工程目录、API、数据库表、部署配置或任何业务实现。所有“实现”描述均为后续开发目标，而非当前已完成功能。
+- 已建立独立 BaseSkillExecutor 与 LegalSkillExecutionService，不依赖 LLM、数据库、Retriever 或生产 app/skill。
+- SkillExecutionContext 只接收 LegalSkill、合同 Evidence Fragment 和法律 Evidence Fragment，不包含用户、认证或 Prompt 数据。
+- SkillResult 提供 skill_id、风险信号、required evidence、确定性覆盖率和执行状态。
+- 已实现 payment、renewal、breach 三个基础 Executor，仅进行简单审查信号识别，不形成复杂法律结论。
+- Base Executor 强制所有风险 Evidence ID 必须来自输入 Context，禁止生成新的 E/L ID；空合同 Evidence 明确失败。
+- LegalSkillRegistry 将 metadata 与 Executor class mapping 分开管理，JSON Skill 不保存 Python 类路径。
+- 当前执行层仍未接入 Planner、Reasoner、Verifier、Graph、Runner、Agent API 或生产任务流程；Agent integration 延后至 N5.3。
+
+## Future Development Roadmap
+
+### 1. Evaluation
+
+- 扩展 Gold Case、风险匹配和 Citation Integrity 指标。
+- 建立 Legacy 与 Agent Core v2 同口径基准。
+- 增加重复运行方差和回归门禁。
+
+### 2. Reliability（Phase N3）
+
+- 增强 bounded transport retry、超时和请求预算。
+- 完善失败恢复、任务重试、幂等和运行监控。
+- 建立 Prompt/Evidence size、成本和延迟观测。
+
+### 3. Legal Knowledge RAG
+
+- 建设权威、可核验、可追踪效力状态的中国法律知识库。
+- 分离合同事实 Evidence 与法律依据 Evidence。
+- 增加法律检索、版本核验和引用评估。
+
+### 4. Legal Skill Layer
+
+- 扩展经过评估的合同审查和法律问答技能。
+- 建立 Skill 版本、专业审核、来源归属和质量门禁。
+
+### 5. Productization
+
+- 支持结构化报告导出和审计记录。
+- 完善 Docker、配置管理、可观测性和生产部署。
+- 逐步增加 OCR、异步任务、流式体验、租户化和第三方权威数据源。
+
+
+Phase N5.3 Skill Agent Integration + Risk Evaluation 已完成：
+
+- Agent Core 内部图新增确定性 Skill Selection 与 Skill Execution 节点，支持 payment、renewal、breach 三个基础 Skill。
+- AgentState 内部保存 selected_skill、skill_result 和经 Evidence 校验的 Skill 风险信号；这些字段不进入公开 API。
+- Risk Evaluation Adapter 只绑定 State 中已有 E/L Evidence，验证当前合同 scope，并拒绝未知或无 Evidence 的风险。
+- Skill 输出不替代 LegalReasoner 或 Verifier 的最终裁决，既有 retry、异常传播、Trace、Prompt、Retriever、Citation Builder 和 Feature Flag 保持不变。
+- N5.3 测试使用本地确定性数据，不调用 DeepSeek。
+
+
+Phase N5.4 Skill Evaluation Benchmark 已完成：
+
+- 已建立 payment、renewal、breach 三个 sample-only Skill Gold Case 与最小 synthetic Evidence fixture。
+- 离线 Evaluator 复用 N5.3 确定性 Skill Selection 与 N5.2 Execution Service，计算选择准确率、风险识别、Evidence Binding 和综合得分。
+- --report-mode skill 独立生成 latest_skill.json，不需要 JWT、Backend、Agent API 或 DeepSeek。
+- 报告仅保存 Case/Skill ID 和得分，不保存 fixture quote、用户问题、合同正文或凭据。

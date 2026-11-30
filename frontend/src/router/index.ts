@@ -5,10 +5,11 @@ import { TOKEN_KEY } from '@/api/http'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/dashboard' },
+    { path: '/', name: 'landing', component: () => import('@/pages/Landing.vue'), meta: { public: true } },
     { path: '/login', name: 'login', component: () => import('@/pages/Login.vue'), meta: { public: true } },
     { path: '/dashboard', name: 'dashboard', component: () => import('@/pages/Dashboard.vue') },
     { path: '/documents/upload', name: 'document-upload', component: () => import('@/pages/DocumentUpload.vue') },
+    { path: '/conversations/:id', name: 'conversation-detail', component: () => import('@/pages/ConversationDetail.vue'), props: true },
     { path: '/tasks/:id', name: 'task-detail', component: () => import('@/pages/TaskDetail.vue'), props: true },
   ],
 })

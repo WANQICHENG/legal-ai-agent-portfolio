@@ -1,0 +1,7 @@
+SAMPLE ONLY - SYNTHETIC SERVICE AGREEMENT
+[PAGE 1]
+The supplier provides implementation and support services.
+[PAGE 2]
+The customer may terminate immediately, while the supplier has no equivalent termination right.
+[PAGE 3]
+The supplier bears unlimited liability for every breach, including indirect and consequential loss.

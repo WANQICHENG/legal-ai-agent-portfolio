@@ -1,0 +1,279 @@
+{
+  "version": "v0.4-baseline",
+  "sample_only": true,
+  "observations": {
+    "saas_payment_001": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "payment",
+          "clause": "Payment and late fee",
+          "risk": "The payment deadline and late fee create payment risk.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-saas",
+              "filename": "synthetic_saas_agreement.txt",
+              "page": 2,
+              "chunk_index": 1,
+              "quote": "Payment is due within 10 days. A late fee of 2 percent per month applies."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百零九条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百零九条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    },
+    "saas_sla_liability_002": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "sla",
+          "clause": "Service level",
+          "risk": "The SLA remedy may be insufficient.",
+          "severity": "medium",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-saas",
+              "filename": "synthetic_saas_agreement.txt",
+              "page": 1,
+              "chunk_index": 0,
+              "quote": "Service level: monthly availability is 99.0 percent."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百零九条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        },
+        {
+          "category": "liability",
+          "clause": "Liability cap",
+          "risk": "The liability cap may be disproportionate.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-saas",
+              "filename": "synthetic_saas_agreement.txt",
+              "page": 3,
+              "chunk_index": 2,
+              "quote": "Liability is capped at one month of fees."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百八十四条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百零九条",
+          "status": "active",
+          "source": "sample-only"
+        },
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百八十四条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    },
+    "nda_confidentiality_001": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "confidentiality",
+          "clause": "Confidentiality scope",
+          "risk": "The confidential scope has no exclusions or duration.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-nda",
+              "filename": "synthetic_nda.txt",
+              "page": 1,
+              "chunk_index": 0,
+              "quote": "All information disclosed in any form is confidential."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百零九条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百零九条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    },
+    "nda_ip_002": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "ip",
+          "clause": "Intellectual property",
+          "risk": "The intellectual property assignment is overbroad.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-nda",
+              "filename": "synthetic_nda.txt",
+              "page": 2,
+              "chunk_index": 1,
+              "quote": "All intellectual property derived from discussions is assigned."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百零九条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百零九条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    },
+    "service_termination_001": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "termination",
+          "clause": "Termination",
+          "risk": "The unilateral termination arrangement is imbalanced.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-service",
+              "filename": "synthetic_service_agreement.txt",
+              "page": 2,
+              "chunk_index": 1,
+              "quote": "The customer may terminate immediately."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百六十三条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百六十三条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    },
+    "service_liability_002": {
+      "risk_level": "high",
+      "issues": [
+        {
+          "category": "liability",
+          "clause": "Unlimited liability",
+          "risk": "Unlimited liability creates disproportionate exposure.",
+          "severity": "high",
+          "evidence": [
+            {
+              "evidence_id": "E1",
+              "document_id": "synthetic-service",
+              "filename": "synthetic_service_agreement.txt",
+              "page": 3,
+              "chunk_index": 2,
+              "quote": "The supplier bears unlimited liability for every breach."
+            }
+          ],
+          "legal_citations": [
+            {
+              "type": "legal",
+              "law_name": "中华人民共和国民法典",
+              "article_number": "第五百八十四条",
+              "status": "active",
+              "source": "sample-only"
+            }
+          ],
+          "suggestion": "Clarify the clause and allocate risk expressly."
+        }
+      ],
+      "sources": [
+        {
+          "type": "legal",
+          "law_name": "中华人民共和国民法典",
+          "article_number": "第五百八十四条",
+          "status": "active",
+          "source": "sample-only"
+        }
+      ]
+    }
+  }
+}

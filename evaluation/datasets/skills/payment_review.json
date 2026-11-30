@@ -1,0 +1,10 @@
+{
+  "case_id": "skill-payment-review-001",
+  "skill_id": "payment_review",
+  "selection_question": "请审查合同付款期限和付款条件。",
+  "review_scope": "payment",
+  "input_evidence": [{"fixture_id": "payment-term-fixture", "evidence_id": "E1"}],
+  "expected_risk_types": ["payment_terms", "payment_delay", "payment_condition", "overdue_liability"],
+  "expected_evidence_ids": ["E1"],
+  "sample_only": true
+}

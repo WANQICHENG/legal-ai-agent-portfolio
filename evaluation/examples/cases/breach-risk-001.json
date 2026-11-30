@@ -1,0 +1,16 @@
+{
+  "case_id": "breach-risk-001",
+  "contract_file": "sample-commercial-contract.pdf",
+  "question": "请分析合同违约责任风险和风险等级",
+  "expected": {
+    "risk_categories": [
+      "breach"
+    ],
+    "expected_pages": [
+      4
+    ],
+    "required_keywords": [
+      "违约责任"
+    ]
+  }
+}

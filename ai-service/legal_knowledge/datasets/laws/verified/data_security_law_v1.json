@@ -1,0 +1,70 @@
+{
+  "dataset_id": "data-security-law-v1",
+  "version": "1.0",
+  "sample_only": false,
+  "documents": [
+    {
+      "id": "cn-data-security-law-2021-v1",
+      "title": "中华人民共和国数据安全法（选定条文）",
+      "document_type": "LAW",
+      "document_number": "中华人民共和国主席令第八十四号",
+      "issuing_authority": "第十三届全国人民代表大会常务委员会",
+      "jurisdiction": "CN",
+      "promulgation_date": "2021-06-10",
+      "effective_date": "2021-09-01",
+      "expiry_date": null,
+      "status": "EFFECTIVE",
+      "source_url": "https://www.cac.gov.cn/2021-06/11/c_1624994566919140.htm",
+      "source_snapshot": "snapshots/data_security_law_v1.txt",
+      "content_hash": "5f87efbea73991ba89cb9790b93e5df0d4afb3564b9e788a2a3b69ba57688cf9",
+      "version": "1.0"
+    }
+  ],
+  "articles": [
+    {
+      "id": "cn-data-security-law-2021-v1-article-27",
+      "document_id": "cn-data-security-law-2021-v1",
+      "law_name": "中华人民共和国数据安全法",
+      "article_number": "第二十七条",
+      "article_title": "数据安全管理制度和保护责任",
+      "content": "开展数据处理活动应当依照法律、法规的规定，建立健全全流程数据安全管理制度，组织开展数据安全教育培训，采取相应的技术措施和其他必要措施，保障数据安全。利用互联网等信息网络开展数据处理活动，应当在网络安全等级保护制度的基础上，履行上述数据安全保护义务。\n重要数据的处理者应当明确数据安全负责人和管理机构，落实数据安全保护责任。",
+      "category": "data_security",
+      "status": "active",
+      "effective_date": "2021-09-01",
+      "version": "1.0",
+      "content_hash": "5acab2db201305ce7a8aa0832039dcc10ead9b63819defa03201ae24099974dd",
+      "source_url": "https://www.cac.gov.cn/2021-06/11/c_1624994566919140.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    },
+    {
+      "id": "cn-data-security-law-2021-v1-article-29",
+      "document_id": "cn-data-security-law-2021-v1",
+      "law_name": "中华人民共和国数据安全法",
+      "article_number": "第二十九条",
+      "article_title": "风险监测与事件处置",
+      "content": "开展数据处理活动应当加强风险监测，发现数据安全缺陷、漏洞等风险时，应当立即采取补救措施；发生数据安全事件时，应当立即采取处置措施，按照规定及时告知用户并向有关主管部门报告。",
+      "category": "data_security",
+      "status": "active",
+      "effective_date": "2021-09-01",
+      "version": "1.0",
+      "content_hash": "fb5b93fbbdbcb5057b97f55e55dfbaa2d68dd28700878e3548d3329a29c092c8",
+      "source_url": "https://www.cac.gov.cn/2021-06/11/c_1624994566919140.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    },
+    {
+      "id": "cn-data-security-law-2021-v1-article-31",
+      "document_id": "cn-data-security-law-2021-v1",
+      "law_name": "中华人民共和国数据安全法",
+      "article_number": "第三十一条",
+      "article_title": "重要数据出境安全管理",
+      "content": "关键信息基础设施的运营者在中华人民共和国境内运营中收集和产生的重要数据的出境安全管理，适用《中华人民共和国网络安全法》的规定；其他数据处理者在中华人民共和国境内运营中收集和产生的重要数据的出境安全管理办法，由国家网信部门会同国务院有关部门制定。",
+      "category": "data_security",
+      "status": "active",
+      "effective_date": "2021-09-01",
+      "version": "1.0",
+      "content_hash": "4a74e68fe19f57971cd44de676ab923fcf85964bfbdfa5eca9c2488608c5e0f6",
+      "source_url": "https://www.cac.gov.cn/2021-06/11/c_1624994566919140.htm",
+      "source": "中央网络安全和信息化委员会办公室（来源：中国人大网）"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.legalaiagent.backend.controller;
 
 import com.legalaiagent.backend.dto.DocumentUploadTaskResponse;
+import com.legalaiagent.backend.dto.ReviewConfigurationRequest;
 import com.legalaiagent.backend.entity.AnalysisTaskEntity;
 import com.legalaiagent.backend.entity.DocumentEntity;
 import com.legalaiagent.backend.exception.BusinessException;
@@ -17,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -81,7 +84,110 @@ class DocumentUploadControllerTest {
         verify(processor).process(
                 eq(9L), eq(100L), eq(5L), eq(data.vectorDocumentId()),
                 eq("contract.txt"), any(byte[].class),
-                eq("commercial-legal.review"));
+                eq("commercial-legal.review"),
+                eq(ReviewConfigurationRequest.generic()));
+    }
+
+    @Test
+    void professionalReviewConfigurationsAreForwardedWithAuthenticatedOwnership() {
+        when(currentUserService.requireUserId(authentication)).thenReturn(100L);
+        when(documentService.create(eq(100L), any(DocumentEntity.class)))
+                .thenAnswer(invocation -> {
+                    DocumentEntity document = invocation.getArgument(1);
+                    document.setId(5L);
+                    return document;
+                });
+        when(documentStorage.store(
+                eq(100L), eq(5L), eq("contract.txt"), any(byte[].class)))
+                .thenReturn("users/100/documents/5/original.txt");
+        AnalysisTaskEntity task = new AnalysisTaskEntity();
+        task.setId(9L);
+        task.setStatus("PENDING");
+        when(analysisTaskService.create(100L, 5L, "commercial-legal.review"))
+                .thenReturn(task);
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "contract.txt", "text/plain", "合同责任".getBytes());
+
+        List<ReviewConfigurationRequest> configurations = List.of(
+                new ReviewConfigurationRequest(
+                        "saas_contract_review", "comprehensive", List.of(), List.of()),
+                new ReviewConfigurationRequest(
+                        "saas_contract_review", "party_a", List.of(), List.of()),
+                new ReviewConfigurationRequest(
+                        "nda_review", "party_b", List.of(), List.of()),
+                new ReviewConfigurationRequest(
+                        "saas_contract_review",
+                        "clause_focused",
+                        List.of("liability"),
+                        List.of()));
+
+        for (ReviewConfigurationRequest configuration : configurations) {
+            controller().upload(
+                    file,
+                    "commercial-legal.review",
+                    configuration.skillId(),
+                    configuration.reviewMode(),
+                    configuration.focusDimensions(),
+                    configuration.customTopics(),
+                    authentication);
+        }
+
+        for (ReviewConfigurationRequest configuration : configurations) {
+            verify(processor).process(
+                    eq(9L),
+                    eq(100L),
+                    eq(5L),
+                    anyString(),
+                    eq("contract.txt"),
+                    any(byte[].class),
+                    eq("commercial-legal.review"),
+                    eq(configuration));
+        }
+    }
+
+    @Test
+    void invalidSkillAndMissingClauseFocusFailBeforeOwnershipOrStorage() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "contract.txt", "text/plain", "合同责任".getBytes());
+
+        BusinessException invalidSkill = assertThrows(
+                BusinessException.class,
+                () -> controller().upload(
+                        file,
+                        "commercial-legal.review",
+                        "unknown_skill",
+                        "comprehensive",
+                        List.of(),
+                        List.of(),
+                        authentication));
+        assertEquals(400, invalidSkill.getCode());
+
+        BusinessException invalidFocus = assertThrows(
+                BusinessException.class,
+                () -> controller().upload(
+                        file,
+                        "commercial-legal.review",
+                        "saas_contract_review",
+                        "clause_focused",
+                        List.of(),
+                        List.of(),
+                        authentication));
+        assertEquals(400, invalidFocus.getCode());
+        verifyNoInteractions(
+                currentUserService,
+                documentService,
+                analysisTaskService,
+                processor,
+                documentStorage);
+    }
+
+    @Test
+    void browserReviewConfigurationHasOnlyAllowedProductFields() {
+        assertArrayEquals(
+                new String[]{"skillId", "reviewMode", "focusDimensions", "customTopics"},
+                java.util.Arrays.stream(ReviewConfigurationRequest.class.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getName)
+                        .toArray(String[]::new));
     }
 
     @Test

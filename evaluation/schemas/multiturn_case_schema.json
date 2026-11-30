@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://legal-ai-agent.local/schemas/multiturn_case_schema.json",
+  "title": "P4.6 Multi-turn Legal Agent Gold Dataset",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "sample_only", "cases"],
+  "properties": {
+    "version": {"type": "string", "minLength": 1},
+    "sample_only": {"const": true},
+    "description": {"type": "string"},
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/case"}
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "skill_id", "skill_version", "document_type", "turns"],
+      "properties": {
+        "case_id": {"type": "string", "minLength": 1},
+        "skill_id": {"type": "string", "minLength": 1},
+        "skill_version": {"type": "string", "minLength": 1},
+        "document_type": {"type": "string", "minLength": 1},
+        "turns": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/turn"}
+        }
+      }
+    },
+    "turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turn_id", "role", "message", "expected_state", "expected_findings", "expected_action"],
+      "properties": {
+        "turn_id": {"type": "string", "minLength": 1},
+        "role": {"enum": ["user", "assistant", "system_event"]},
+        "message": {"type": "string", "minLength": 1},
+        "expected_state": {"$ref": "#/$defs/state"},
+        "expected_findings": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/finding"}
+        },
+        "expected_action": {"type": "string", "minLength": 1}
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversation_ref", "approval_status", "recall_finding_ids", "allowed_finding_ids"],
+      "properties": {
+        "conversation_ref": {"type": "string", "minLength": 1},
+        "approval_ref": {"type": "string", "minLength": 1},
+        "approval_status": {
+          "enum": ["NONE", "CREATED", "PENDING", "APPROVED", "REJECTED", "EXPIRED", "CANCELLED"]
+        },
+        "recall_finding_ids": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "allowed_finding_ids": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["finding_id", "risk_category", "severity", "status", "citation_ids"],
+      "properties": {
+        "finding_id": {"type": "string", "minLength": 1},
+        "risk_category": {"type": "string", "minLength": 1},
+        "severity": {"type": "string", "minLength": 1},
+        "status": {"enum": ["DISCOVERED", "VERIFIED", "CONFIRMED", "SUPERSEDED", "REJECTED"]},
+        "citation_ids": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

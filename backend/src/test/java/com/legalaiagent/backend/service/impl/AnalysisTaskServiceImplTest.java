@@ -1,11 +1,14 @@
 package com.legalaiagent.backend.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.legalaiagent.backend.entity.AnalysisTaskEntity;
 import com.legalaiagent.backend.exception.BusinessException;
 import com.legalaiagent.backend.mapper.AnalysisTaskMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -14,8 +17,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class AnalysisTaskServiceImplTest {
@@ -59,6 +64,24 @@ class AnalysisTaskServiceImplTest {
                 .findLatestTaskIds(100L, List.of(5L, 6L));
 
         assertEquals(Map.of(5L, 12L, 6L, 11L), result);
+    }
+
+    @Test
+    void deleteForDocumentRequiresAuthenticatedOwnerAndDocumentId() {
+        when(analysisTaskMapper.delete(any(Wrapper.class))).thenReturn(2);
+
+        int deleted = new AnalysisTaskServiceImpl(analysisTaskMapper)
+                .deleteForDocument(100L, 17L);
+
+        assertEquals(2, deleted);
+        ArgumentCaptor<Wrapper<AnalysisTaskEntity>> wrapper =
+                ArgumentCaptor.forClass(Wrapper.class);
+        verify(analysisTaskMapper).delete(wrapper.capture());
+        wrapper.getValue().getSqlSegment();
+        Map<String, Object> parameters =
+                ((AbstractWrapper<?, ?, ?>) wrapper.getValue()).getParamNameValuePairs();
+        assertTrue(parameters.containsValue(100L));
+        assertTrue(parameters.containsValue(17L));
     }
 
     private static AnalysisTaskEntity task(Long id, Long userId, String status) {

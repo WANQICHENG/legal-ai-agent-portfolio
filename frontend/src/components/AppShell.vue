@@ -19,14 +19,15 @@ function logout() {
     <el-header class="app-header">
       <div class="header-inner">
         <router-link class="brand" to="/dashboard" aria-label="返回合同工作台">
-          <span class="brand-mark">L</span>
+          <span class="brand-mark">审</span>
           <span class="brand-copy">
-            <strong>Legal AI Agent</strong>
-            <small>Contract Intelligence</small>
+            <strong>法律智能审查助手</strong>
+            <small>智能合同审查</small>
           </span>
         </router-link>
 
         <nav class="primary-nav" aria-label="主导航">
+          <router-link to="/">产品首页</router-link>
           <router-link to="/dashboard">我的合同</router-link>
           <router-link to="/documents/upload">上传合同</router-link>
         </nav>
