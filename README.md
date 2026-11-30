@@ -9,91 +9,24 @@
 详细架构、设计原则和开发上下文参见 [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md)。
 
 
-## Current Status
+## 核心功能
 
-**v0.3-mvp-release** — A complete China contract AI Agent MVP.
+| 能力 | 实现 |
+| --- | --- |
+| 合同审查 | 支持 SaaS、NDA 和服务协议，可选择综合审查、甲方或乙方视角及条款聚焦。Agent 输出结构化风险报告。 |
+| 证据追溯 | 合同原文与法规分路检索，风险项绑定证据。PDF 合同支持从报告定位到对应页和高亮原文。 |
+| 多轮与人工复核 | 审查报告页支持围绕风险项追问。后端保存会话、风险发现和审批记录，执行前检查审批状态。 |
+| 回归评估 | 提供合同审查、检索、引用、Skill 与多轮会话的离线评估。 |
 
-Implemented:
+最近的版本标签为 `v0.3-mvp-release`。后续开发版本加入了法律知识索引、专业审查工作流和多轮助手。
 
-- Contract RAG
-- Agent Reasoning
-- Evidence Binding
-- Evaluation Framework
-- Legal Knowledge RAG
-- Legal Citation
-- Legal Skill Layer
-- Demo UI
+## 演示路径
 
-## v0.4 Development Checkpoint
+1. 上传仓库中的[合成 SaaS PDF](./evaluation/datasets/scene_skills/runtime_fixtures/synthetic_saas_agreement.pdf)，选择 SaaS 合同与综合审查。
+2. 打开分析报告，查看风险项及其证据，点击可用的 PDF 引用定位原文。
+3. 在报告页选中一个风险项发起追问，随后刷新页面查看历史。
 
-The post-v0.3 development checkpoint adds an offline deterministic Evaluation
-Foundation; versioned Chinese legal knowledge sourced from official snapshots;
-staged `legal_laws_staging` to `legal_laws` indexing; provenance validation;
-legal-aware retrieval and legal Citation validation; and a versioned scene Skill
-Registry, Resolver, and safe runtime-metadata adapter.
-
-The verified legal dataset currently contains 3 documents and 16 selected
-articles from the Civil Code, Personal Information Protection Law, and Data
-Security Law. Contract vectors remain isolated in `legal_documents`; legal
-vectors remain isolated in `legal_laws` and `legal_laws_staging`.
-
-Scene Skills `saas_contract_review:v1.0`, `nda_review:v1.0`, and
-`service_agreement_review:v1.0` now resolve immutable professional policies.
-Within the existing bounded Agent Runtime, those policies deterministically
-scope contract retrieval topics, allowed legal collections, risk taxonomy, and
-recommendation focus.
-
-An independent internal Review Mode layer now composes Comprehensive, Party A,
-Party B, Clause Focused, or bounded Custom behavior with the selected Scene
-Skill. Mode composition may preserve or narrow Skill scope but cannot expand
-legal scope, risk taxonomy, Evidence, Citation, or provenance controls. Skill
-and mode identity remain explicit trusted inputs; the LLM cannot choose or
-expand them. Multi-turn interaction, HITL, Evaluation Dashboard, and real
-task-progress enhancement are not implemented.
-
-The Professional Legal Skill Workflow now supports scene-specific review,
-Party perspective review, and Clause-focused review through the product API and
-UI. Structured primary risk categories keep focused output machine-verifiable;
-Evidence-grounded reasoning and verified legal citations remain bound to
-retrieved contract and legal Evidence. Validated on finite acceptance
-scenarios; not production-scale reliability evidence.
-
-Evaluation results generated from bundled predictions or synthetic fixtures
-validate the deterministic evaluation pipeline, not production DeepSeek
-accuracy.
-
-## Demo Flow
-
-```text
-Upload Contract
-  ↓
-Document Analysis
-  ↓
-Risk Report
-  ↓
-Evidence Citation
-  ↓
-Contract Assistant
-```
-
-The end-to-end presentation path is Frontend → Backend → AI Service → Agent Runtime → RAG → Legal Knowledge. The browser receives only product-facing reports and citations; internal prompts, traces, metrics, and credentials are never displayed.
-
-
-## Project Highlights
-
-- **Evidence-grounded legal AI**：风险结论由可追溯的合同 Evidence 约束，而非仅依赖模型记忆。
-- **Dual Retrieval**：合同事实证据与独立法律知识依据分路检索、分层表达。
-- **Evaluation Framework**：以 Gold Cases 和确定性指标支持风险、引用与结构化输出回归评测。
-- **Legal Skill Layer**：付款、续约、违约等审查维度以可加载、可验证、可评测的 Skill 分层组织。
-- **Agent Observability**：内部运行 Trace、LLM 指标与 Benchmark 数据为可靠性演进提供基础。
-
-## Demo
-
-演示流程、启动方式与用户操作步骤参见 [Demo Guide](./docs/demo/DEMO_GUIDE.md)。验收模板见 [Demo Acceptance](./docs/demo/DEMO_ACCEPTANCE.md)。
-
-## Screenshots
-
-截图计划见 [Screenshots](./docs/demo/SCREENSHOTS.md)，图片目录为 [`docs/images/`](./docs/images/)。截图将由用户后续手动添加。
+[演示指南](./docs/demo/DEMO_GUIDE.md)记录了页面操作。新环境请使用下方的本地启动步骤。
 
 ## 项目目标
 
@@ -118,6 +51,7 @@ The end-to-end presentation path is Frontend → Backend → AI Service → Agen
 - Citation 合同原文查看。
 - PDF 页码跳转和文本高亮定位。
 - 合同、任务、原始文件及向量数据的删除入口。
+- 报告页内嵌追问、会话历史和人工审批面板。
 
 ### Backend
 
@@ -127,6 +61,7 @@ The end-to-end presentation path is Frontend → Backend → AI Service → Agen
 - 面向 AI Service 的安全代理与内部服务认证。
 - Agent 请求的用户和合同上下文传递。
 - Document 删除生命周期编排。
+- 会话持久化、风险发现记忆，以及审批决策与执行门禁。
 
 ### AI Service
 
@@ -206,39 +141,88 @@ legal-ai-agent/
 ├── frontend/          # Vue 3 Web 应用
 ├── backend/           # Spring Boot 业务、安全与生命周期服务
 ├── ai-service/        # FastAPI、LangGraph、RAG 与 Legal Skill
-├── deploy/            # 部署编排资源
+├── evaluation/        # 离线评估、合成数据与结果
+├── tests/             # 仓库级评估回归
+├── deploy/            # 部署编排占位
 ├── docs/              # 架构、运行、评估与交接文档
 ├── PROJECT_CONTEXT.md # 项目长期上下文与架构基线
 └── README.md           # 项目入口
 ```
 
-## 当前启动方式
+## 本地启动
 
-启动前请准备各模块所需的本地环境变量和依赖。不要提交 API Key、数据库密码、JWT 密钥或内部服务 Token。
+需要 Java 21、Maven、MySQL 8、Python 3.11+ 和 Node.js 20.19+。以下命令适用于 Bash，数据库示例使用新的本地 `legal_ai` 库。
 
-### Backend
+### 1. 初始化数据库
+
+使用有建库和建表权限的本地账号，从仓库根目录执行。另为应用配置一个具有本库读写权限的账号。
 
 ```bash
-cd backend
-./run-local.sh
+mysql -u root -p -e 'CREATE DATABASE IF NOT EXISTS legal_ai CHARACTER SET utf8mb4'
+cat docs/sql/users.sql backend/src/main/resources/db/{document_schema,analysis_task_schema,conversation_schema,finding_ledger_schema,approval_schema}.sql |
+  mysql -u root -p legal_ai
 ```
 
-### AI Service
+只有旧库缺少 `documents.storage_key` 时才需要评估并执行 [旧库迁移脚本](./backend/src/main/resources/db/document_storage_migration.sql)。
+
+### 2. 启动 AI Service
 
 ```bash
 cd ai-service
+python3 -m venv venv
 source venv/bin/activate
-uvicorn app.main:app --reload
+python -m pip install -r requirements.txt
+cp -n .env.example .env
 ```
 
-### Frontend
+在 `.env` 中配置本地服务令牌 `SERVICE_TOKEN`，启用 `AGENT_CORE_V2_ENABLED=true`，并为实际审查提供可用的模型配置。只使用可发送给模型服务的合成合同。首次生成向量时，Chroma 的默认嵌入模型可能需要下载。
+
+如需演示法规检索，可在同一目录初始化本地法规索引：
+
+```bash
+python -m legal_knowledge.ingestion --validate-only
+python -m legal_knowledge.ingestion --build-index --manifest ./data/legal-index-manifest.json
+python -m legal_knowledge.ingestion --publish-index --manifest ./data/legal-index-manifest.json
+```
+
+```bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### 3. 启动 Backend
+
+在另一个终端从仓库根目录执行：
+
+```bash
+cd backend
+cp -n .env.example .env.local
+```
+
+在 `.env.local` 中填入本地数据库账号和密码、至少 32 字节的随机 `JWT_SECRET`，并令 `AI_SERVICE_TOKEN` 与 AI Service 的 `SERVICE_TOKEN` 一致。可以用 `openssl rand -hex 32` 生成随机值。示例配置将 Backend 绑定到 `127.0.0.1`。
+
+```bash
+./run-local.sh
+```
+
+新库可通过本机 `POST http://localhost:8080/api/users` 创建演示账号，请求体包含 `username`、`password` 和 `email`。演示账号仅用于本地环境。
+
+### 4. 启动 Frontend
+
+在第三个终端从仓库根目录执行：
 
 ```bash
 cd frontend
+npm ci
 npm run dev
 ```
 
-浏览器只访问 Frontend，并通过 Spring Boot 调用业务接口；不要让浏览器直接访问 DeepSeek、ChromaDB 或内部 AI Service。
+浏览器打开 `http://localhost:5173`。Vite 将 `/api` 请求代理到本机 Spring Boot 服务。三个服务都按本地开发方式启动，仓库中的 Compose 文件是部署占位。
+
+## 验收范围
+
+- [P5.9A 本地验收](./docs/reports/P5_9A_DEMO_UI_RESTYLE_REAL_MULTITURN_FIX.md)记录了一次合成 SaaS 合同的真实模型审查、两轮回复与刷新后的历史恢复。
+- [P5.10 内嵌追问验收](./docs/reports/P5_10_INLINE_MULTI_TURN_LEGAL_CHAT_ORIGINAL_CONTRACT_RESTORE.md)覆盖模拟浏览器回归和本地既有任务的 PDF 定位。新版追问的完整真实模型三轮验收、真实审批后继续执行和生产数据库验证仍待完成。
+- 本地回归可分别在 `frontend/` 运行 `npm run build`，在 `backend/` 运行 `mvn test`，以及在 `ai-service/` 安装 `pytest` 后运行 `python -m pytest`。离线流程使用合成样例或模拟响应。
 
 ## Evaluation
 

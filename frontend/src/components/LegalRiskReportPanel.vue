@@ -1,130 +1,51 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
-import type {
-  ContractEvidence,
-  ContractReportSource,
-  LegalReportSource,
-  LegalRiskLevel,
-  LegalRiskReport,
-} from '@/types/api'
-
-type TagType = 'danger' | 'warning' | 'success' | 'info'
-
-interface RiskPresentation {
-  label: string
-  code: string
-  tagType: TagType
-  color: string
-}
-
+import { computed, nextTick, ref, watch } from 'vue'
+import ReportHighlights from '@/components/ReportHighlights.vue'
+import RiskSummaryCard from '@/components/RiskSummaryCard.vue'
+import RiskItemCard from '@/components/RiskItemCard.vue'
+import type { ContractEvidence, ContractReportSource, LegalReportSource, LegalRiskLevel, LegalRiskReport } from '@/types/api'
 const props = defineProps<{
   report: LegalRiskReport
+  canFollowUp?: boolean
+  canOpenOriginal?: boolean
   selectedEvidenceKey: string | null
   evidenceActionMessage: (evidence: ContractEvidence) => string
 }>()
-
-const emit = defineEmits<{
-  viewSource: [evidence: ContractEvidence]
-}>()
-
-const riskPresentations: Record<LegalRiskLevel, RiskPresentation> = {
-  critical: { label: '严重风险', code: 'CRITICAL', tagType: 'danger', color: '#dc2626' },
-  high: { label: '高风险', code: 'HIGH', tagType: 'danger', color: '#e05252' },
-  medium: { label: '中风险', code: 'MEDIUM', tagType: 'warning', color: '#d97706' },
-  low: { label: '低风险', code: 'LOW', tagType: 'success', color: '#16a34a' },
-  unknown: { label: '待评估', code: 'UNKNOWN', tagType: 'info', color: '#64748b' },
+const emit = defineEmits<{ viewSource: [evidence: ContractEvidence]; followUp: [index: number]; openOriginal: [] }>()
+const reportElement = ref<HTMLElement>()
+async function openReportIssue(index: number) {
+  severityFilter.value = 'all'; categoryFilter.value = undefined
+  await nextTick()
+  const finding = reportElement.value?.querySelector<HTMLDetailsElement>(`[data-finding-index="${index}"]`)
+  if (!finding) return
+  finding.open = true
+  finding.scrollIntoView({ block: 'start' })
+  finding.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true })
 }
-
-const expandedEvidence = ref<Set<string>>(new Set())
 const sourcesExpanded = ref(false)
-const overallRisk = computed(() => riskPresentations[props.report.risk_level])
-const severityCounts = computed(() => ({
-  total: props.report.issues.length,
-  high: props.report.issues.filter((issue) => issue.severity === 'high').length,
-  medium: props.report.issues.filter((issue) => issue.severity === 'medium').length,
-  low: props.report.issues.filter((issue) => issue.severity === 'low').length,
-}))
-const contractSources = computed(() =>
-  props.report.sources.filter(
-    (source): source is ContractReportSource => source.type !== 'legal',
-  ),
-)
-const legalSources = computed(() =>
-  props.report.sources.filter(
-    (source): source is LegalReportSource => source.type === 'legal',
-  ),
-)
-
+const severityFilter = ref<LegalRiskLevel | 'all'>('all')
+const categoryFilter = ref<string | null | undefined>(undefined)
+const filteredIssues = computed(() => props.report.issues.map((issue, index) => ({ issue, index }))
+  .filter(item => (severityFilter.value === 'all' || item.issue.severity === severityFilter.value)
+    && (categoryFilter.value === undefined || (item.issue.risk_category || null) === categoryFilter.value)))
+watch(() => props.report, () => { severityFilter.value = 'all'; categoryFilter.value = undefined; sourcesExpanded.value = false })
+const contractSources = computed(() => props.report.sources.filter((source): source is ContractReportSource => source.type !== 'legal'))
+const legalSources = computed(() => props.report.sources.filter((source): source is LegalReportSource => source.type === 'legal'))
 function formatEvidencePage(page: number | null): string {
-  if (page === null) return '页码不可用'
-  return page < 1 ? '页码无效' : `第 ${page} 页`
+  return page === null ? '页码不可用' : page < 1 ? '页码无效' : `第 ${page} 页`
 }
-
-function formatRiskNumber(index: number): string {
-  return String(index + 1).padStart(2, '0')
-}
-
-function evidenceKey(evidence: ContractEvidence): string {
-  return `${evidence.document_id}:${evidence.page ?? 'none'}:${evidence.chunk_index}:${evidence.quote}`
-}
-
-function isEvidenceExpanded(evidence: ContractEvidence): boolean {
-  return expandedEvidence.value.has(evidenceKey(evidence))
-}
-function shouldCollapseEvidence(evidence: ContractEvidence): boolean {
-  return evidence.quote.length > 120
-}
-
-
-function toggleEvidence(evidence: ContractEvidence) {
-  const next = new Set(expandedEvidence.value)
-  const key = evidenceKey(evidence)
-  if (next.has(key)) next.delete(key)
-  else next.add(key)
-  expandedEvidence.value = next
-}
-
-function canViewEvidence(evidence: ContractEvidence): boolean {
-  return props.evidenceActionMessage(evidence) === ''
-}
-
 function contractSourceKey(source: ContractReportSource): string {
   return source.document_id + ':' + (source.page ?? 'none') + ':' + source.chunk_index
 }
-
 function legalSourceKey(source: LegalReportSource): string {
-  return source.article_id ?? source.law_name + ':' + source.article_number
+  return source.citation_id ?? source.article_id ?? source.law_name + ':' + source.article_number
 }
 </script>
 
 <template>
-  <div class="legal-risk-report-panel">
-    <el-card
-      shadow="never"
-      class="content-card overview-card demo-risk-summary-card"
-      :style="{ '--risk-color': overallRisk.color }"
-    >
-      <div class="risk-summary-heading">
-        <div>
-          <p class="section-kicker">Risk Summary</p>
-          <h2>合同风险概览</h2>
-        </div>
-        <div class="overall-risk-title">
-          <span class="risk-dot" aria-hidden="true"></span>
-          <strong>{{ overallRisk.label }}</strong>
-          <el-tag :type="overallRisk.tagType" effect="light">{{ overallRisk.code }}</el-tag>
-        </div>
-      </div>
-      <p class="risk-summary-caption">共识别 <strong>{{ severityCounts.total }}</strong> 个潜在风险事项</p>
-      <div class="risk-stat-grid" aria-label="风险统计">
-        <div><span>风险总数</span><strong>{{ severityCounts.total }}</strong></div>
-        <div><span>高风险</span><strong>{{ severityCounts.high }}</strong></div>
-        <div><span>中风险</span><strong>{{ severityCounts.medium }}</strong></div>
-        <div><span>低风险</span><strong>{{ severityCounts.low }}</strong></div>
-      </div>
-    </el-card>
-
+  <div ref="reportElement" class="legal-risk-report-panel">
+    <RiskSummaryCard :issues="report.issues" :overall-risk="report.risk_level" :selected="severityFilter" :selected-category="categoryFilter" @select="severityFilter = $event" @select-category="categoryFilter = $event" />
+    <ReportHighlights :issues="report.issues" @open="openReportIssue" />
     <el-card shadow="never" class="content-card report-section">
       <template #header><div class="section-title"><span></span><h2>审查摘要</h2></div></template>
       <p class="summary-text">{{ report.summary }}</p>
@@ -154,88 +75,16 @@ function legalSourceKey(source: LegalReportSource): string {
       </div>
       <el-empty
         v-if="!report.issues.length"
-        description="当前证据范围内未发现经验证支持的风险事项"
+        description="报告暂未列出风险事项，请结合合同原文复核"
       />
+      <el-empty v-else-if="!filteredIssues.length" description="当前筛选没有风险事项">
+        <el-button @click="severityFilter = 'all'; categoryFilter = undefined">查看全部风险</el-button>
+      </el-empty>
       <div v-else class="issue-list">
-        <el-card
-          v-for="(issue, index) in report.issues"
-          :key="`${index}-${issue.clause}`"
-          shadow="never"
-          class="issue-card"
-        >
-          <template #header>
-            <div class="issue-header">
-              <div class="issue-heading-copy">
-                <span class="issue-number">风险 {{ formatRiskNumber(index) }} · 风险类型</span>
-                <h3>{{ issue.clause }}</h3>
-              </div>
-              <el-tag :type="riskPresentations[issue.severity].tagType">
-                {{ riskPresentations[issue.severity].label }}
-              </el-tag>
-            </div>
-          </template>
-          <div class="issue-content">
-            <section class="report-text-block">
-              <h4>风险描述</h4>
-              <p>{{ issue.risk }}</p>
-            </section>
-            <section class="report-text-block evidence-block">
-              <h4>合同来源</h4>
-              <div v-if="issue.evidence.length" class="evidence-list">
-                <article
-                  v-for="evidence in issue.evidence"
-                  :key="evidenceKey(evidence)"
-                  class="citation-item"
-                  :class="{ 'is-active': selectedEvidenceKey === evidenceKey(evidence) }"
-                >
-                  <div class="citation-topline">
-                    <div class="citation-heading">
-                      <span aria-hidden="true">📄</span>
-                      <strong>{{ evidence.filename }}</strong>
-                      <span>· {{ formatEvidencePage(evidence.page) }}</span>
-                    </div>
-                    <div class="citation-actions">
-                      <el-tag
-                        v-if="selectedEvidenceKey === evidenceKey(evidence)"
-                        type="primary"
-                        effect="light"
-                        size="small"
-                      >
-                        正在查看
-                      </el-tag>
-                      <el-button
-                        type="primary"
-                        link
-                        :disabled="!canViewEvidence(evidence)"
-                        @click="emit('viewSource', evidence)"
-                      >
-                        查看原文
-                      </el-button>
-                    </div>
-                  </div>
-                  <p class="citation-location">Chunk #{{ evidence.chunk_index }}</p>
-                  <blockquote :class="{ 'is-expanded': !shouldCollapseEvidence(evidence) || isEvidenceExpanded(evidence) }">“{{ evidence.quote }}”</blockquote>
-                  <div class="citation-footer">
-                    <el-button v-if="shouldCollapseEvidence(evidence)" link class="expand-evidence" @click="toggleEvidence(evidence)">
-                      {{ isEvidenceExpanded(evidence) ? '收起证据' : '展开证据' }}
-                    </el-button>
-                    <span
-                      v-if="evidenceActionMessage(evidence)"
-                      class="citation-action-note"
-                    >
-                      {{ evidenceActionMessage(evidence) }}
-                    </span>
-                  </div>
-                </article>
-              </div>
-              <p v-else class="empty-evidence">暂无可绑定的合同原文证据</p>
-            </section>
-            <section class="report-text-block suggestion-block">
-              <h4>修改建议</h4>
-              <p>{{ issue.suggestion }}</p>
-            </section>
-          </div>
-        </el-card>
+        <RiskItemCard v-for="entry in filteredIssues" :key="entry.index"
+          :issue="entry.issue" :index="entry.index" :legal-sources="legalSources" :can-follow-up="canFollowUp" :can-open-original="canOpenOriginal"
+          :selected-evidence-key="selectedEvidenceKey" :evidence-action-message="evidenceActionMessage"
+          @view-source="emit('viewSource', $event)" @follow-up="emit('followUp', $event)" @open-original="emit('openOriginal')" />
       </div>
     </section>
 
@@ -251,7 +100,7 @@ function legalSourceKey(source: LegalReportSource): string {
         <section class="citation-source-group">
           <div class="citation-source-heading">
             <h3>合同来源</h3>
-            <span>Contract Evidence</span>
+            <span>合同依据</span>
           </div>
           <div v-if="contractSources.length" class="source-grid">
             <div
@@ -262,7 +111,7 @@ function legalSourceKey(source: LegalReportSource): string {
               <span class="file-mark large" aria-hidden="true">合同</span>
               <div>
                 <strong :title="source.filename">{{ source.filename }}</strong>
-                <p>{{ formatEvidencePage(source.page) }} · Chunk #{{ source.chunk_index }}</p>
+                <p>{{ formatEvidencePage(source.page) }} · 片段 #{{ source.chunk_index }}</p>
               </div>
             </div>
           </div>
@@ -272,7 +121,7 @@ function legalSourceKey(source: LegalReportSource): string {
         <section class="citation-source-group legal-source-group">
           <div class="citation-source-heading">
             <h3>法律依据</h3>
-            <span>Legal Source</span>
+            <span>法律来源</span>
           </div>
           <div v-if="legalSources.length" class="legal-source-list">
             <article

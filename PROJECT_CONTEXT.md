@@ -67,6 +67,14 @@ Mode policy, while legal claims fail closed without retrieved and verified Legal
 Evidence. Validated on finite acceptance scenarios; not production-scale
 reliability evidence.
 
+## 多轮审查与作品演示
+
+- P4 引入会话与消息持久化、风险发现账本、带预算的风险记忆，以及人工审批请求、决策和执行门禁。每次发起新的 Agent 执行，输入由当前合同、有限的历史和可用风险上下文组成。
+- P5 将合同类型与审查视角暴露给用户，并在任务页展示风险、证据和信任状态。任务页可在保留 PDF 的同时围绕风险项发起内嵌追问，引用来自当前合同或可校验的法律依据。
+- 审批决策记录人工意见。后续执行由用户显式发起，并由服务端检查权限和审批状态。
+- 本地真实验收覆盖合成 SaaS 合同审查、两轮回复和历史恢复。内嵌追问的新版路径已有确定性测试和本地 PDF 只读验证。完整真实模型三轮验收和生产数据库验证仍待完成。
+- 内嵌追问的防重复提交使用单服务实例内的保护。多实例并发、跨步骤持久化的一致性和失败恢复仍需验证。
+
 ## Known Limitations
 
 - The verified legal dataset is intentionally small (3 documents / 16 selected articles) and is not a production legal database or an automatically updated source of current law.
@@ -93,7 +101,7 @@ reliability evidence.
 - Vue 3 前端负责登录、合同工作台、上传、任务与 Agent 工作区、风险报告和 PDF Citation。
 - Spring Boot 是浏览器唯一业务入口，负责 JWT、用户隔离、合同与任务生命周期、文件访问和 AI 安全代理。
 - FastAPI 是内部 AI 服务，接收 Spring Boot 已校验的用户及合同上下文。
-- MySQL 保存用户、合同和分析任务等业务事实。
+- MySQL 保存用户、合同、分析任务、会话、风险发现与审批记录。
 - ChromaDB 保存合同向量及 Evidence metadata。
 
 ### AI Agent Runtime
@@ -294,7 +302,7 @@ Phase N4.2 Legal Knowledge Vector Index + Retriever Foundation 已完成：
 - Reasoner 仅可通过 L 编号引用检索到的法律依据；Verifier 对法律 Evidence ID 和支持性进行 fail-closed 校验。
 - 法律检索异常时降级到既有合同证据流程，不查询或回退到合同 collection；公开 Agent API 和 LegalRiskReport schema 保持不变。
 - 报告级 sources 支持独立的 legal Citation metadata；合同 Citation 结构和 ContractEvidence 程序绑定保持兼容。
-- 当前法律语料仍为 sample_only；尚未实现权威法律全集、版本冲突处理、法律引用前端展示或检索质量基准。
+- N4.2 当时使用 sample-only 语料。后续版本引入经来源校验的有限条文和法律引用展示，语料范围见上方 v0.4 检查点。
 
 Phase N4.4 Legal Citation Generation and Evidence Binding 已完成：
 

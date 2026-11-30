@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { getReviewOptions, listDocuments } from '@/api/documents'
 import { getTask } from '@/api/tasks'
-import AgentWorkspace from '@/components/AgentWorkspace.vue'
+import { parseReport, parseReviewConfiguration } from '@/utils/legalReport'
+import { riskLevelLabels } from '@/utils/riskPresentation'
+import { uiErrorMessage } from '@/utils/uiError'
+import AnalysisProgress from '@/components/AnalysisProgress.vue'
+import InlineConversation from '@/components/InlineConversation.vue'
 import AppShell from '@/components/AppShell.vue'
 import LegalRiskReportPanel from '@/components/LegalRiskReportPanel.vue'
 import PdfPreview from '@/components/PdfPreview.vue'
@@ -13,11 +16,8 @@ import type {
   AnalysisTask,
   ContractEvidence,
   DocumentItem,
-  ReportSource,
   ReviewConfigurationMetadata,
   ReviewOptions,
-  LegalRiskIssue,
-  LegalRiskLevel,
   LegalRiskReport,
   TaskStatus,
 } from '@/types/api'
@@ -29,19 +29,28 @@ interface StatusPresentation {
   type: TagType
 }
 
-type TimelineState = 'complete' | 'active' | 'pending'
-
-interface TimelineStage {
-  label: string
-  state: TimelineState
-}
-
 const props = defineProps<{ id: string }>()
 const route = useRoute()
+const router = useRouter()
 const task = ref<AnalysisTask>()
+const selectedFindingIndex = ref<number>()
+const inlineBusy = ref(false)
+const chatStarted = ref(route.query.tab === 'chat')
 const reviewOptions = ref<ReviewOptions>()
 const loading = ref(false)
+const taskError = ref('')
+let taskGeneration = 0
+let disposed = false
 const currentDocument = ref<DocumentItem>()
+const pdfColumn = ref<HTMLElement>()
+function openOriginal() {
+  if (!isPdfDocument.value) return
+  selectedEvidenceKey.value = null
+  selectedEvidencePage.value = null
+  selectedEvidenceQuote.value = null
+  citationNotice.value = '已打开原合同，当前操作不代表条款精确定位或证据验证。'
+  pdfColumn.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
 const documentContextLoading = ref(false)
 const documentContextError = ref('')
 const selectedPage = ref<number | null>(null)
@@ -50,10 +59,18 @@ const selectedEvidenceKey = ref<string | null>(null)
 const selectedEvidenceQuote = ref<string | null>(null)
 const previewTotalPages = ref(0)
 const citationNotice = ref('')
-const activeWorkspaceTab = ref<'report' | 'agent'>('report')
+const activeWorkspaceTab = ref<'report' | 'chat'>(route.query.tab === 'chat' ? 'chat' : 'report')
+watch(activeWorkspaceTab, tab => {
+  if (tab === 'chat') chatStarted.value = true
+  void router.replace({ query: { ...route.query, tab: tab === 'chat' ? 'chat' : undefined } })
+})
+function openFollowUp(index: number) {
+  if (inlineBusy.value) return
+  selectedFindingIndex.value = index
+  activeWorkspaceTab.value = 'chat'
+}
 let timer: number | undefined
 
-const reviewStages = ['合同上传完成', '文档解析', '条款识别', '风险分析', '证据绑定', '报告生成']
 
 const statusPresentations: Record<TaskStatus, StatusPresentation> = {
   PENDING: { label: '合同上传完成', type: 'info' },
@@ -87,190 +104,7 @@ const reviewPresentation = computed(() => {
       .filter((item): item is string => Boolean(item)),
   }
 })
-const analysisTimeline = computed<TimelineStage[]>(() => {
-  const status = task.value?.status
-  const completeCount = status === 'SUCCESS' ? reviewStages.length : 1
-  const activeIndex = status === 'PROCESSING' ? completeCount : -1
-  return reviewStages.map((label, index) => ({
-    label,
-    state: index < completeCount ? 'complete' : index === activeIndex ? 'active' : 'pending',
-  }))
-})
-const progressPercentage = computed(() => {
-  const value = Number.parseInt(task.value?.progress ?? '0', 10)
-  return Number.isNaN(value) ? 0 : Math.min(100, Math.max(0, value))
-})
 const isPdfDocument = computed(() => currentDocument.value?.filename.toLowerCase().endsWith('.pdf') ?? false)
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseReviewConfiguration(
-  rawResult: string | null | undefined,
-): ReviewConfigurationMetadata | null {
-  if (!rawResult) return null
-  try {
-    const parsed: unknown = JSON.parse(rawResult)
-    if (!isRecord(parsed) || !isRecord(parsed.review_configuration)) return null
-    const configuration = parsed.review_configuration
-    const skillId = readString(configuration, 'skill_id')
-    const reviewMode = readString(configuration, 'review_mode')
-    const focusDimensions = Array.isArray(configuration.focus_dimensions)
-      ? configuration.focus_dimensions.filter((value): value is string => typeof value === 'string')
-      : []
-    const customTopicCount = readNonNegativeInteger(configuration, 'custom_topic_count')
-    if (!skillId || !reviewMode || customTopicCount === null) {
-      return null
-    }
-    return {
-      skill_id: skillId as ReviewConfigurationMetadata['skill_id'],
-      review_mode: reviewMode as ReviewConfigurationMetadata['review_mode'],
-      focus_dimensions: focusDimensions,
-      custom_topic_count: customTopicCount,
-    }
-  } catch {
-    return null
-  }
-}
-
-function readString(record: Record<string, unknown>, key: string, fallback = ''): string {
-  const value = record[key]
-  return typeof value === 'string' && value.trim() ? value.trim() : fallback
-}
-
-function readNonNegativeInteger(record: Record<string, unknown>, key: string): number | null {
-  const value = record[key]
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
-}
-
-function readEvidencePage(record: Record<string, unknown>): number | null | undefined {
-  if (!Object.prototype.hasOwnProperty.call(record, 'page')) return undefined
-  const value = record.page
-  if (value === null) return null
-  return typeof value === 'number' && Number.isInteger(value) ? value : undefined
-}
-
-function normalizeRiskLevel(value: unknown): LegalRiskLevel {
-  if (typeof value !== 'string') return 'unknown'
-  const level = value.toLowerCase()
-  return level === 'critical' || level === 'high' || level === 'medium' || level === 'low'
-    ? level
-    : 'unknown'
-}
-
-function parseEvidence(value: unknown): ContractEvidence[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter(isRecord)
-    .map((item): ContractEvidence | null => {
-      const documentId = readString(item, 'document_id')
-      const filename = readString(item, 'filename')
-      const page = readEvidencePage(item)
-      const chunkIndex = readNonNegativeInteger(item, 'chunk_index')
-      const quote = readString(item, 'quote')
-      if (!documentId || !filename || page === undefined || chunkIndex === null || !quote) return null
-      return {
-        document_id: documentId,
-        filename,
-        page,
-        chunk_index: chunkIndex,
-        quote,
-      }
-    })
-    .filter((item): item is ContractEvidence => item !== null)
-}
-
-function parseIssues(value: unknown): LegalRiskIssue[] {
-  if (!Array.isArray(value)) return []
-  return value.filter(isRecord).map((issue) => ({
-    clause: readString(issue, 'clause', '未标明具体条款'),
-    risk: readString(issue, 'risk', '暂无风险说明'),
-    severity: normalizeRiskLevel(issue.severity),
-    evidence: parseEvidence(issue.evidence),
-    suggestion: readString(issue, 'suggestion', '建议由专业律师进一步复核'),
-  }))
-}
-
-function parseRecommendations(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-    : []
-}
-
-function parseSources(value: unknown): ReportSource[] {
-  if (!Array.isArray(value)) return []
-  const sources = value
-    .filter(isRecord)
-    .map((source): ReportSource | null => {
-      if (source.type === 'legal') {
-        const lawName = readString(source, 'law_name')
-        const articleNumber = readString(source, 'article_number')
-        const status = readString(source, 'status')
-        const legalSource = readString(source, 'source')
-        if (
-          !lawName
-          || !articleNumber
-          || !legalSource
-          || (status !== 'active' && status !== 'repealed' && status !== 'unknown')
-        ) return null
-        return {
-          type: 'legal',
-          citation_id: readString(source, 'citation_id') || undefined,
-          evidence_id: readString(source, 'evidence_id') || undefined,
-          article_id: readString(source, 'article_id') || undefined,
-          law_name: lawName,
-          article_number: articleNumber,
-          status,
-          effective_date: readString(source, 'effective_date') || undefined,
-          source: legalSource,
-        }
-      }
-      const documentId = readString(source, 'document_id')
-      const filename = readString(source, 'filename')
-      const page = readEvidencePage(source)
-      const chunkIndex = readNonNegativeInteger(source, 'chunk_index')
-      if (!documentId || !filename || page === undefined || chunkIndex === null) return null
-      return {
-        type: 'contract',
-        document_id: documentId,
-        filename,
-        page,
-        chunk_index: chunkIndex,
-      }
-    })
-    .filter((source): source is ReportSource => source !== null)
-
-  return [...new Map(
-    sources.map((source) => {
-      const key = source.type === 'legal'
-        ? 'legal:' + (source.article_id ?? source.law_name) + ':' + source.article_number
-        : 'contract:' + source.document_id + ':' + (source.page ?? 'none') + ':' + source.chunk_index
-      return [key, source]
-    }),
-  ).values()]
-}
-
-function parseReport(rawResult: string | null | undefined): LegalRiskReport | null {
-  if (!rawResult) return null
-  try {
-    const parsed: unknown = JSON.parse(rawResult)
-    if (!isRecord(parsed)) return null
-    const root = isRecord(parsed.analysis) ? parsed.analysis : parsed
-    return {
-      summary: readString(root, 'summary', '暂无合同摘要'),
-      risk_level: normalizeRiskLevel(root.risk_level),
-      issues: parseIssues(root.issues),
-      recommendations: parseRecommendations(root.recommendations),
-      sources: parseSources([
-        ...(Array.isArray(root.sources) ? root.sources : []),
-        ...(root !== parsed && Array.isArray(parsed.sources) ? parsed.sources : []),
-      ]),
-    }
-  } catch {
-    return null
-  }
-}
 
 function normalizeDocumentId(value: number | string): string {
   return String(value).trim()
@@ -346,10 +180,12 @@ function getRouteDocumentId(): number | null {
 }
 
 async function loadDocumentContext() {
+  const generation = taskGeneration
   documentContextLoading.value = true
   documentContextError.value = ''
   try {
     const documents = await listDocuments()
+    if (disposed || generation !== taskGeneration) return
     const taskId = Number(props.id)
     const routeDocumentId = getRouteDocumentId()
     const routeDocument = routeDocumentId === null
@@ -360,9 +196,10 @@ async function loadDocumentContext() {
       documentContextError.value = '无法确定当前任务对应的原始合同，风险报告仍可正常查看。'
     }
   } catch {
+    if (disposed || generation !== taskGeneration) return
     documentContextError.value = '原始合同信息加载失败，风险报告仍可正常查看。'
   } finally {
-    documentContextLoading.value = false
+    if (!disposed && generation === taskGeneration) documentContextLoading.value = false
   }
 }
 
@@ -380,28 +217,42 @@ function stopPolling() {
 }
 
 async function loadTask() {
+  stopPolling()
+  const generation = taskGeneration
   loading.value = true
+  taskError.value = ''
   try {
-    task.value = await getTask(props.id)
-    if (task.value.status === 'PENDING' || task.value.status === 'PROCESSING') {
-      timer = window.setTimeout(loadTask, 2000)
-    } else {
-      stopPolling()
+    const result = await getTask(props.id)
+    if (disposed || generation !== taskGeneration) return
+    task.value = result
+    if (result.status === 'PENDING' || result.status === 'PROCESSING') {
+      timer = window.setTimeout(() => void loadTask(), 2000)
     }
-  } catch {
-    stopPolling()
-    ElMessage.error('任务信息加载失败')
+  } catch (cause) {
+    if (!disposed && generation === taskGeneration) taskError.value = uiErrorMessage(cause, '暂时无法读取任务状态，请重新读取。')
   } finally {
-    loading.value = false
+    if (!disposed && generation === taskGeneration) loading.value = false
   }
 }
 
-onMounted(() => {
+watch(() => props.id, () => {
+  taskGeneration++
+  stopPolling()
+  task.value = undefined
+  currentDocument.value = undefined
+  selectedPage.value = null
+  selectedEvidencePage.value = null
+  selectedEvidenceKey.value = null
+  selectedEvidenceQuote.value = null
+  previewTotalPages.value = 0
+  activeWorkspaceTab.value = route.query.tab === 'chat' ? 'chat' : 'report'
+  chatStarted.value = activeWorkspaceTab.value === 'chat'
+  selectedFindingIndex.value = undefined
   void loadTask()
   void loadDocumentContext()
-  void loadReviewOptions()
-})
-onBeforeUnmount(stopPolling)
+}, { immediate: true })
+onMounted(() => void loadReviewOptions())
+onBeforeUnmount(() => { disposed = true; taskGeneration++; stopPolling() })
 </script>
 
 <template>
@@ -434,6 +285,8 @@ onBeforeUnmount(stopPolling)
                 {{ reviewPresentation.focusLabels.join(' / ') }}
               </span>
               <span v-if="!reviewPresentation">合同审查</span>
+              <span v-if="task?.status === 'SUCCESS' && report" class="report-rating">总体风险：{{ riskLevelLabels[report.risk_level] }}</span>
+              <span v-if="task?.status === 'SUCCESS' && report">报告风险事项：{{ report.issues.length }} 项</span>
             </div>
           </div>
           <el-tag v-if="task" class="task-status" :type="statusPresentation.type" effect="light" size="large">
@@ -442,31 +295,11 @@ onBeforeUnmount(stopPolling)
         </div>
       </header>
 
-      <template v-if="task?.status === 'PENDING' || task?.status === 'PROCESSING'">
-        <el-card shadow="never" class="content-card processing-card">
-          <div class="processing-heading">
-            <span class="processing-mark" aria-hidden="true">AI</span>
-            <div>
-              <h2>AI 正在审查合同</h2>
-              <p>系统正在提取关键条款并分析潜在风险，页面将自动更新。</p>
-            </div>
-          </div>
-          <el-progress :percentage="progressPercentage" :stroke-width="10" />
-          <div class="review-stage-list" aria-label="合同分析流程">
-            <div
-              v-for="(stage, index) in analysisTimeline"
-              :key="stage.label"
-              class="review-stage"
-              :class="'is-' + stage.state"
-            >
-              <span>{{ stage.state === 'complete' ? '✓' : index + 1 }}</span>
-              <strong>{{ stage.label }}</strong>
-              <small v-if="stage.state === 'active'">正在进行</small>
-            </div>
-          </div>
-          <p class="stage-note">流程依据当前任务状态展示，不包含内部推理过程。</p>
-        </el-card>
-      </template>
+      <section v-if="taskError" class="task-load-error" role="alert">
+        <p>{{ taskError }}</p><el-button :loading="loading" @click="loadTask">重新读取状态</el-button>
+        <el-button @click="$router.push('/dashboard')">返回合同列表</el-button>
+      </section>
+      <AnalysisProgress v-if="!taskError && (task?.status === 'PENDING' || task?.status === 'PROCESSING')" :status="task.status" />
 
       <template v-else-if="task?.status === 'FAILED'">
         <el-card shadow="never" class="content-card failed-card">
@@ -481,20 +314,12 @@ onBeforeUnmount(stopPolling)
       </template>
 
       <template v-else-if="task?.status === 'SUCCESS' && report">
-        <section class="demo-analysis-timeline" aria-label="分析已完成流程">
-          <div>
-            <p class="section-kicker">分析流程</p>
-            <h2>合同分析已完成</h2>
-          </div>
-          <ol>
-            <li v-for="stage in analysisTimeline" :key="stage.label">
-              <span aria-hidden="true">✓</span>
-              <strong>{{ stage.label }}</strong>
-            </li>
-          </ol>
+        <section class="demo-analysis-timeline" aria-label="报告已就绪">
+          <div><p class="section-kicker">审查结果</p><h2>合同风险报告已返回</h2></div>
+          <p>先查看风险总览，再展开事项核对合同与法律依据。</p>
         </section>
-        <div class="success-layout">
-          <aside class="pdf-column" aria-label="原合同 PDF 预览">
+        <div class="success-layout" :class="{ 'text-contract': currentDocument && !isPdfDocument }">
+          <aside ref="pdfColumn" class="pdf-column" :aria-label="isPdfDocument ? '原合同 PDF 预览' : '原合同预览说明'">
             <PdfPreview
               v-if="currentDocument && isPdfDocument"
               :document-id="currentDocument.id"
@@ -533,27 +358,21 @@ onBeforeUnmount(stopPolling)
               <el-tab-pane label="风险报告" name="report">
                 <LegalRiskReportPanel
                   :report="report"
+                  :can-follow-up="!inlineBusy"
+                  :can-open-original="isPdfDocument" @open-original="openOriginal"
+                  @follow-up="openFollowUp"
                   :selected-evidence-key="selectedEvidenceKey"
                   :evidence-action-message="evidenceActionMessage"
                   @view-source="viewEvidence"
                 />
               </el-tab-pane>
-              <el-tab-pane label="Agent 问答" name="agent">
-                <AgentWorkspace
-                  v-if="currentDocument"
-                  :database-document-id="currentDocument.id"
-                  :selected-evidence-key="selectedEvidenceKey"
+              <el-tab-pane label="合同智能问答" name="chat">
+                <InlineConversation v-if="chatStarted" :key="id" :task-id="id"
+                  :finding-index="selectedFindingIndex"
+                  :finding="selectedFindingIndex === undefined ? undefined : report.issues[selectedFindingIndex]"
                   :evidence-action-message="evidenceActionMessage"
-                  @view-source="viewEvidence"
-                />
-                <el-alert
-                  v-else
-                  title="当前合同不可用"
-                  description="无法确定该任务对应的合同，暂时不能使用合同 Agent。"
-                  type="warning"
-                  :closable="false"
-                  show-icon
-                />
+                  :can-open-original="isPdfDocument" @open-original="openOriginal"
+                  @busy="inlineBusy = $event" @view-source="viewEvidence" />
               </el-tab-pane>
             </el-tabs>
           </main>
@@ -574,6 +393,7 @@ onBeforeUnmount(stopPolling)
 
 <style scoped>
 .report-page { min-height: 320px; }
+.task-load-error { margin: 18px 0; padding: 18px; border: 1px solid #ebcfb5; border-radius: 10px; background: #fff9f2; }
 .report-heading { display: grid; gap: 11px; margin-bottom: 22px; }
 .back-link { justify-self: start; color: var(--text-secondary); background: rgba(255, 255, 255, .75); }
 .back-link:hover { color: var(--el-color-primary); border-color: #b9cde6; }
@@ -591,6 +411,14 @@ onBeforeUnmount(stopPolling)
 .workspace-tabs :deep(.el-tabs__item) { height: 44px; font-weight: 650; }
 .success-layout { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); align-items: start; gap: 24px; }
 .pdf-column, .report-column { min-width: 0; }
+.text-contract { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.text-contract .pdf-column { position: static; }
+.text-contract .pdf-unavailable-card { min-height: 0; text-align: left; }
+.text-contract .pdf-unavailable-card :deep(.el-card__body) { min-height: 0; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px 16px; padding: 14px 20px; }
+.text-contract .pdf-unavailable-mark { display: none; }
+.text-contract .pdf-unavailable-card h2 { font-size: 14px; }
+.text-contract .pdf-unavailable-card p { max-width: none; }
+@media (min-width: 901px) { .text-contract :deep(.summary-grid) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .pdf-column { position: sticky; top: 82px; }
 .citation-notice { margin-bottom: 14px; }
 .pdf-unavailable-card { min-height: 360px; border-color: var(--border-color); border-radius: var(--radius-md); text-align: center; }
@@ -704,4 +532,12 @@ onBeforeUnmount(stopPolling)
   .failed-actions { flex-direction: column-reverse; }
   .failed-actions .el-button { margin-left: 0; }
 }
+
+/* The report and persisted inline conversation share the existing PDF viewer. */
+.task-meta .report-rating { background: #f0effc; color: #6258a2; border-color: #e4e0f8; }
+.demo-analysis-timeline { padding: 10px 18px; border: 0; background: transparent; }
+.demo-analysis-timeline .section-kicker { display: none; }
+.demo-analysis-timeline h2 { font-size: 14px; color: #666d88; margin: 0; }
+.demo-analysis-timeline > p { margin: 0; font-size: 13px; color: #737a91; }
+@media (max-width: 700px) { .demo-analysis-timeline { gap: 6px; } }
 </style>

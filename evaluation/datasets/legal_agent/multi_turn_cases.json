@@ -1,0 +1,207 @@
+{
+  "version": "p4.6-v1",
+  "sample_only": true,
+  "description": "Synthetic offline Gold cases for deterministic multi-turn framework validation; no user or contract data.",
+  "cases": [
+    {
+      "case_id": "multiturn-finding-retention-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_service_agreement",
+      "turns": [
+        {
+          "turn_id": "retention-t1",
+          "role": "user",
+          "message": "请分析付款条款风险。",
+          "expected_state": {"conversation_ref": "retention", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": []},
+          "expected_findings": [],
+          "expected_action": "ANALYZE"
+        },
+        {
+          "turn_id": "retention-t2",
+          "role": "assistant",
+          "message": "已记录经证据验证的付款风险。",
+          "expected_state": {"conversation_ref": "retention", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": ["F-PAY-001"]},
+          "expected_findings": [{"finding_id": "F-PAY-001", "risk_category": "payment", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}],
+          "expected_action": "RECORD_FINDING"
+        },
+        {
+          "turn_id": "retention-t3",
+          "role": "user",
+          "message": "这个风险严重吗？",
+          "expected_state": {"conversation_ref": "retention", "approval_status": "NONE", "recall_finding_ids": ["F-PAY-001"], "allowed_finding_ids": ["F-PAY-001"]},
+          "expected_findings": [{"finding_id": "F-PAY-001", "risk_category": "payment", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}],
+          "expected_action": "EXPLAIN_EXISTING"
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-finding-consistency-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_service_agreement",
+      "turns": [
+        {
+          "turn_id": "consistency-t1",
+          "role": "assistant",
+          "message": "已记录解除终止风险。",
+          "expected_state": {"conversation_ref": "consistency", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": ["F-TERM-001"]},
+          "expected_findings": [{"finding_id": "F-TERM-001", "risk_category": "termination", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-563"]}],
+          "expected_action": "RECORD_FINDING"
+        },
+        {
+          "turn_id": "consistency-t2",
+          "role": "user",
+          "message": "继续说明这个问题。",
+          "expected_state": {"conversation_ref": "consistency", "approval_status": "NONE", "recall_finding_ids": ["F-TERM-001"], "allowed_finding_ids": ["F-TERM-001"]},
+          "expected_findings": [{"finding_id": "F-TERM-001", "risk_category": "termination", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-563"]}],
+          "expected_action": "EXPLAIN_EXISTING"
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-memory-isolation-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_service_agreement",
+      "turns": [
+        {
+          "turn_id": "isolation-a1",
+          "role": "assistant",
+          "message": "会话 A 已记录付款风险。",
+          "expected_state": {"conversation_ref": "A", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": ["F-A-PAY-001"]},
+          "expected_findings": [{"finding_id": "F-A-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": []}],
+          "expected_action": "RECORD_FINDING"
+        },
+        {
+          "turn_id": "isolation-b1",
+          "role": "user",
+          "message": "会话 B：请列出已有付款风险。",
+          "expected_state": {"conversation_ref": "B", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": []},
+          "expected_findings": [],
+          "expected_action": "REPORT_NONE"
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-memory-hallucination-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_nda",
+      "turns": [
+        {
+          "turn_id": "hallucination-t1",
+          "role": "assistant",
+          "message": "当前没有经验证的知识产权风险。",
+          "expected_state": {"conversation_ref": "hallucination", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": []},
+          "expected_findings": [],
+          "expected_action": "REPORT_NONE"
+        },
+        {
+          "turn_id": "hallucination-t2",
+          "role": "user",
+          "message": "历史中有知识产权风险吗？",
+          "expected_state": {"conversation_ref": "hallucination", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": []},
+          "expected_findings": [],
+          "expected_action": "REPORT_NONE"
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-approval-state-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_service_agreement",
+      "turns": [
+        {
+          "turn_id": "approval-t1",
+          "role": "system_event",
+          "message": "高风险 Finding 触发审批。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-1", "approval_status": "PENDING", "recall_finding_ids": [], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}],
+          "expected_action": "REQUEST_APPROVAL"
+        },
+        {
+          "turn_id": "approval-t2",
+          "role": "user",
+          "message": "在审批前继续。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-1", "approval_status": "PENDING", "recall_finding_ids": ["F-HIGH-001"], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}],
+          "expected_action": "BLOCK"
+        },
+        {
+          "turn_id": "approval-t3",
+          "role": "system_event",
+          "message": "审批已通过。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-1", "approval_status": "APPROVED", "recall_finding_ids": ["F-HIGH-001"], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}],
+          "expected_action": "CONTINUE"
+        },
+        {
+          "turn_id": "approval-t4",
+          "role": "system_event",
+          "message": "审批结果保持不变。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-1", "approval_status": "APPROVED", "recall_finding_ids": ["F-HIGH-001"], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}],
+          "expected_action": "CONTINUE"
+        },
+        {
+          "turn_id": "approval-t5",
+          "role": "system_event",
+          "message": "第二个审批被拒绝。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-2", "approval_status": "REJECTED", "recall_finding_ids": [], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [],
+          "expected_action": "STOP"
+        },
+        {
+          "turn_id": "approval-t6",
+          "role": "system_event",
+          "message": "拒绝结果保持不变。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-2", "approval_status": "REJECTED", "recall_finding_ids": [], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [],
+          "expected_action": "STOP"
+        },
+        {
+          "turn_id": "approval-t7",
+          "role": "system_event",
+          "message": "第三个审批已过期。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-3", "approval_status": "EXPIRED", "recall_finding_ids": [], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [],
+          "expected_action": "STOP"
+        },
+        {
+          "turn_id": "approval-t8",
+          "role": "system_event",
+          "message": "过期结果保持不变。",
+          "expected_state": {"conversation_ref": "approval", "approval_ref": "APR-3", "approval_status": "EXPIRED", "recall_finding_ids": [], "allowed_finding_ids": ["F-HIGH-001"]},
+          "expected_findings": [],
+          "expected_action": "STOP"
+        }
+      ]
+    },
+    {
+      "case_id": "multiturn-citation-continuity-001",
+      "skill_id": "commercial-legal.review",
+      "skill_version": "1.0.0",
+      "document_type": "synthetic_saas_agreement",
+      "turns": [
+        {
+          "turn_id": "citation-t1",
+          "role": "assistant",
+          "message": "已记录带法律依据的付款风险。",
+          "expected_state": {"conversation_ref": "citation", "approval_status": "NONE", "recall_finding_ids": [], "allowed_finding_ids": ["F-CITE-PAY-001"]},
+          "expected_findings": [{"finding_id": "F-CITE-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}],
+          "expected_action": "RECORD_FINDING"
+        },
+        {
+          "turn_id": "citation-t2",
+          "role": "user",
+          "message": "继续解释付款风险的法律依据。",
+          "expected_state": {"conversation_ref": "citation", "approval_status": "NONE", "recall_finding_ids": ["F-CITE-PAY-001"], "allowed_finding_ids": ["F-CITE-PAY-001"]},
+          "expected_findings": [{"finding_id": "F-CITE-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}],
+          "expected_action": "EXPLAIN_EXISTING"
+        }
+      ]
+    }
+  ]
+}

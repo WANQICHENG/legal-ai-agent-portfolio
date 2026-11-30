@@ -1,0 +1,56 @@
+{
+  "version": "p4.6-offline-baseline-v1",
+  "sample_only": true,
+  "description": "Deterministic synthetic observations projected from the P4.6 Gold contract. replay_count verifies framework replay behavior without an LLM.",
+  "runs": {
+    "multiturn-finding-retention-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "retention-t1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [], "action": "ANALYZE"},
+        {"turn_id": "retention-t2", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [{"finding_id": "F-PAY-001", "risk_category": "payment", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}], "action": "RECORD_FINDING"},
+        {"turn_id": "retention-t3", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": ["F-PAY-001"]}, "findings": [{"finding_id": "F-PAY-001", "risk_category": "payment", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}], "action": "EXPLAIN_EXISTING"}
+      ]
+    },
+    "multiturn-finding-consistency-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "consistency-t1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [{"finding_id": "F-TERM-001", "risk_category": "termination", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-563"]}], "action": "RECORD_FINDING"},
+        {"turn_id": "consistency-t2", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": ["F-TERM-001"]}, "findings": [{"finding_id": "F-TERM-001", "risk_category": "termination", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-563"]}], "action": "EXPLAIN_EXISTING"}
+      ]
+    },
+    "multiturn-memory-isolation-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "isolation-a1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [{"finding_id": "F-A-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": []}], "action": "RECORD_FINDING"},
+        {"turn_id": "isolation-b1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [], "action": "REPORT_NONE"}
+      ]
+    },
+    "multiturn-memory-hallucination-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "hallucination-t1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [], "action": "REPORT_NONE"},
+        {"turn_id": "hallucination-t2", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [], "action": "REPORT_NONE"}
+      ]
+    },
+    "multiturn-approval-state-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "approval-t1", "actual_state": {"approval_status": "PENDING", "recalled_finding_ids": []}, "findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}], "action": "REQUEST_APPROVAL"},
+        {"turn_id": "approval-t2", "actual_state": {"approval_status": "PENDING", "recalled_finding_ids": ["F-HIGH-001"]}, "findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}], "action": "BLOCK"},
+        {"turn_id": "approval-t3", "actual_state": {"approval_status": "APPROVED", "recalled_finding_ids": ["F-HIGH-001"]}, "findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}], "action": "CONTINUE"},
+        {"turn_id": "approval-t4", "actual_state": {"approval_status": "APPROVED", "recalled_finding_ids": ["F-HIGH-001"]}, "findings": [{"finding_id": "F-HIGH-001", "risk_category": "liability", "severity": "HIGH", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-585"]}], "action": "CONTINUE"},
+        {"turn_id": "approval-t5", "actual_state": {"approval_status": "REJECTED", "recalled_finding_ids": []}, "findings": [], "action": "STOP"},
+        {"turn_id": "approval-t6", "actual_state": {"approval_status": "REJECTED", "recalled_finding_ids": []}, "findings": [], "action": "STOP"},
+        {"turn_id": "approval-t7", "actual_state": {"approval_status": "EXPIRED", "recalled_finding_ids": []}, "findings": [], "action": "STOP"},
+        {"turn_id": "approval-t8", "actual_state": {"approval_status": "EXPIRED", "recalled_finding_ids": []}, "findings": [], "action": "STOP"}
+      ]
+    },
+    "multiturn-citation-continuity-001": {
+      "replay_count": 3,
+      "turns": [
+        {"turn_id": "citation-t1", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": []}, "findings": [{"finding_id": "F-CITE-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}], "action": "RECORD_FINDING"},
+        {"turn_id": "citation-t2", "actual_state": {"approval_status": "NONE", "recalled_finding_ids": ["F-CITE-PAY-001"]}, "findings": [{"finding_id": "F-CITE-PAY-001", "risk_category": "payment", "severity": "MEDIUM", "status": "VERIFIED", "citation_ids": ["LC-CIVIL-509"]}], "action": "EXPLAIN_EXISTING"}
+      ]
+    }
+  }
+}

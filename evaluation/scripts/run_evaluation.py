@@ -26,6 +26,10 @@ from evaluation.legal_agent_benchmark import (  # noqa: E402
     LegalAgentBenchmarkError,
     run_legal_agent_benchmark,
 )
+from evaluation.multiturn_evaluation import (  # noqa: E402
+    MultiTurnEvaluationError,
+    run_multiturn_evaluation,
+)
 from app.rag.embeddings import get_embedding_model  # noqa: E402
 from legal_knowledge.retriever import LegalRetriever  # noqa: E402
 from legal_knowledge.vector_store import (  # noqa: E402
@@ -69,6 +73,7 @@ def parse_args() -> argparse.Namespace:
             "legal",
             "legal-retrieval",
             "legal-agent",
+            "multi-turn",
         ),
         default="score",
         help="score and benchmark use Agent evaluation; skill is offline and deterministic.",
@@ -77,13 +82,38 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--legal-predictions", type=Path, default=None)
     parser.add_argument("--legal-agent-observations", type=Path, default=None)
+    parser.add_argument("--multiturn-baseline", type=Path, default=None)
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     try:
-        if args.report_mode == "legal-agent":
+        if args.report_mode == "multi-turn":
+            dataset_path = args.case_directory or (
+                REPOSITORY_ROOT
+                / "evaluation"
+                / "datasets"
+                / "legal_agent"
+                / "multi_turn_cases.json"
+            )
+            baseline_path = args.multiturn_baseline or (
+                REPOSITORY_ROOT
+                / "evaluation"
+                / "datasets"
+                / "legal_agent"
+                / "multi_turn_baseline.json"
+            )
+            output_path = args.output or (
+                REPOSITORY_ROOT
+                / "evaluation"
+                / "reports"
+                / "latest_multiturn_eval.json"
+            )
+            report = run_multiturn_evaluation(
+                dataset_path, baseline_path, output_path
+            )
+        elif args.report_mode == "legal-agent":
             dataset_path = args.case_directory or (
                 REPOSITORY_ROOT
                 / "evaluation"
@@ -190,11 +220,18 @@ def main() -> int:
         LegalRetrievalEvaluationError,
         N2CaseValidationError,
         SkillEvaluationError,
+        MultiTurnEvaluationError,
     ) as exc:
         print(f"Evaluation failed safely: {exc}", file=sys.stderr)
         return 1
 
-    if args.report_mode == "legal-agent":
+    if args.report_mode == "multi-turn":
+        print("Multi-turn Legal Agent Evaluation")
+        print(f"Cases: {report.cases}")
+        print(f"Metrics: {json.dumps(report.metrics, ensure_ascii=False)}")
+        print(f"HITL Preparation: {json.dumps(report.hitl_preparation, ensure_ascii=False)}")
+        print(f"Report: {output_path}")
+    elif args.report_mode == "legal-agent":
         print("Legal Agent Benchmark")
         print(f"Cases: {report.cases}")
         for group in ("retrieval", "citation", "reasoning", "consistency"):

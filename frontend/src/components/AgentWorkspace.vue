@@ -47,7 +47,7 @@ function safeErrorMessage(cause: unknown): string {
   if (cause.code === 'ECONNABORTED' || cause.code === 'ETIMEDOUT') {
     return '分析时间较长，请稍后重试。'
   }
-  if (cause.response?.status === 502) return 'Agent 服务暂时不可用，请稍后重试。'
+  if (cause.response?.status === 502) return '法律助手服务暂时不可用，请稍后重试。'
   if (cause.response?.status === 404) return '当前合同不可用或无权访问。'
   return '请求失败，请稍后重试。'
 }
@@ -89,7 +89,7 @@ async function submit() {
       <div class="agent-heading">
         <div>
           <p class="section-kicker">合同智能助手</p>
-          <h2>合同 Agent</h2>
+          <h2>单次合同问答</h2>
           <p>针对当前合同进行单次、证据驱动的法律风险分析。</p>
         </div>
         <el-tag type="info" effect="plain">单次分析</el-tag>
@@ -148,9 +148,9 @@ async function submit() {
       class="content-card agent-loading-card"
       aria-live="polite"
     >
-      <span class="agent-loading-mark" aria-hidden="true">AI</span>
+      <span class="agent-loading-mark" aria-hidden="true">审</span>
       <div class="agent-loading-copy">
-        <h3>Agent 正在分析当前合同…</h3>
+        <h3>正在分析当前合同…</h3>
         <p>系统正在检索合同证据并验证风险结论，请勿重复提交。</p>
         <div class="agent-loading-steps" aria-label="分析流程">
           <span class="is-active">检索证据</span>
@@ -160,7 +160,7 @@ async function submit() {
       </div>
     </el-card>
 
-    <section v-if="latestReport" class="agent-answer-section" aria-label="Agent 分析结论">
+    <section v-if="latestReport" class="agent-answer-section" aria-label="合同分析结论">
       <div class="agent-answer-heading">
         <div>
           <p class="section-kicker">分析结论</p>

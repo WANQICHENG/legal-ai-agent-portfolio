@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import axios from 'axios'
+import { uiErrorMessage } from '@/utils/uiError'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -19,8 +19,7 @@ const rules: FormRules = {
 }
 
 function getErrorMessage(error: unknown): string {
-  if (!axios.isAxiosError<{ message?: string }>(error)) return '登录失败'
-  return error.response?.data?.message || '登录失败'
+  return uiErrorMessage(error, '登录暂不可用，请确认账号信息或稍后重试。')
 }
 
 async function submit() {
@@ -43,21 +42,21 @@ async function submit() {
 
 <template>
   <main class="login-page">
-    <section class="login-shell" aria-label="Legal AI Agent 登录">
+    <section class="login-shell" aria-label="法律智能审查助手 登录">
       <div class="login-intro">
         <div class="login-brand">
-          <span class="brand-mark brand-mark-light">L</span>
-          <span>Legal AI Agent</span>
+          <span class="brand-mark brand-mark-light">审</span>
+          <span>法律智能审查助手</span>
         </div>
         <div class="login-intro-copy">
           <p class="eyebrow light">智能合同审查</p>
-          <h1>AI 驱动的合同风险审查平台</h1>
+          <h1>智能辅助的合同风险审查平台</h1>
           <p>以清晰、可读的方式呈现合同风险，辅助企业和法律专业人士快速完成初步审查。</p>
         </div>
         <ul class="login-capabilities">
           <li>基于合同原文的证据审查</li>
           <li>结构化法律风险与修改建议</li>
-          <li>可定位的 PDF 原文引用核验</li>
+          <li>合同定位与已有引用状态展示</li>
         </ul>
       </div>
 
@@ -66,6 +65,7 @@ async function submit() {
           <p class="eyebrow">欢迎回来</p>
           <h2>登录</h2>
           <p>登录合同审查工作台</p>
+          <router-link to="/" class="login-home-link">← 返回产品首页</router-link>
         </div>
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
           <el-alert

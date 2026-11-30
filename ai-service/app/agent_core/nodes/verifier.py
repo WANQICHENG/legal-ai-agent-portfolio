@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from app.agent_core.citation_builder import build_legal_citations
 from app.agent_core.errors import AgentVerificationError
+from app.agent_core.llm_metrics import _accepts_keyword
 from app.agent_core.schemas import (
     CandidateRiskIssue,
     EvidenceEntry,
@@ -182,7 +183,12 @@ class SemanticVerifier:
                 run_id=state["runtime"].run_id,
             )
             try:
-                raw = await self._llm_service.chat_json(prompt)
+                # Keep the decision prompt/gates unchanged; reserve the JSON budget
+                # for the decision instead of provider-side thinking output.
+                kwargs: dict[str, Any] = {}
+                if _accepts_keyword(self._llm_service.chat_json, "thinking_mode"):
+                    kwargs["thinking_mode"] = "disabled"
+                raw = await self._llm_service.chat_json(prompt, **kwargs)
             except Exception as exc:
                 observation.failure(exc)
                 raise

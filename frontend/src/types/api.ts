@@ -126,6 +126,9 @@ export interface LegalReportSource {
   article_number: string
   status: 'active' | 'repealed' | 'unknown'
   effective_date?: string
+  version?: string
+  source_url?: string
+  content_hash?: string
   source: string
 }
 

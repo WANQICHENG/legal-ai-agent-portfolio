@@ -1,10 +1,11 @@
-"""Frozen, content-free Skill metadata bound to one Agent execution."""
+"""Frozen, safe metadata bound to one Agent execution."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 
+from .finding_memory import FindingMemoryContext
 from .professional_policy import ProfessionalSkillPolicy
 from .review_mode import ReviewExecutionPolicy
 
@@ -15,7 +16,7 @@ class AgentExecutionContextValidationError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class AgentExecutionContext:
-    """Runtime metadata only; it contains no Agent input or legal content."""
+    """Trusted metadata only; never Prompt, reasoning, or model output."""
 
     request_id: str
     skill_context_id: str
@@ -26,6 +27,7 @@ class AgentExecutionContext:
     created_at: datetime
     professional_policy: ProfessionalSkillPolicy | None = None
     review_execution_policy: ReviewExecutionPolicy | None = None
+    finding_memory_context: FindingMemoryContext | None = None
 
     def __post_init__(self) -> None:
         for field in (
@@ -81,6 +83,13 @@ class AgentExecutionContext:
                 raise AgentExecutionContextValidationError(
                     "review_execution_policy exceeds Skill policy"
                 )
+        if self.finding_memory_context is not None and not isinstance(
+            self.finding_memory_context,
+            FindingMemoryContext,
+        ):
+            raise AgentExecutionContextValidationError(
+                "finding_memory_context is invalid"
+            )
         if (
             not isinstance(self.created_at, datetime)
             or self.created_at.tzinfo is None
@@ -107,6 +116,11 @@ class AgentExecutionContext:
             "review_execution_policy": (
                 self.review_execution_policy.to_dict()
                 if self.review_execution_policy is not None
+                else None
+            ),
+            "finding_memory_context": (
+                self.finding_memory_context.to_dict()
+                if self.finding_memory_context is not None
                 else None
             ),
         }

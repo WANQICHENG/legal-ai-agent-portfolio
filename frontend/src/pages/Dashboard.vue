@@ -122,9 +122,9 @@ onMounted(loadDocuments)
   <AppShell>
     <div class="page-heading dashboard-heading">
       <div>
-        <p class="eyebrow">合同审查中心</p>
+        <p class="eyebrow">合同审查工作台</p>
         <h1>合同工作台</h1>
-        <p>集中查看合同分析状态与法律风险结果</p>
+        <p>从合同到风险，再到依据。开始一份新审查，或继续阅读已有报告。</p>
       </div>
       <el-button type="primary" size="large" @click="goToUpload">上传合同</el-button>
     </div>
@@ -217,7 +217,7 @@ onMounted(loadDocuments)
       </div>
 
       <el-empty v-else :image-size="88" description="暂无合同">
-        <p class="empty-hint">上传第一份合同开始 AI 审查</p>
+        <p class="empty-hint">上传第一份合同开始合同审查</p>
         <el-button type="primary" @click="goToUpload">上传合同</el-button>
       </el-empty>
     </el-card>
